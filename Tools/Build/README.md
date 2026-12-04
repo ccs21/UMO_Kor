@@ -5,8 +5,8 @@
 - 패키지: `com.ccs21.umokor`
 - 표시 이름: 우타마크로스
 - 첫 베타: `1.1.16-ko-beta.1`, versionCode `10001`
-- 현재 베타: `1.1.17-ko-beta.13`, versionCode `10013`
-- Git 태그: `v1.1.17-ko-beta.13`
+- 현재 베타: `1.1.17-ko-beta.14`, versionCode `10014`
+- Git 태그: `v1.1.17-ko-beta.14`
 - 서명 alias: `umo-kor-release`
 
 후속 릴리스에서 앱 ID와 서명 키를 바꾸지 말고 versionCode를 증가시키세요. 이미지 번역 업데이트에 세이브 삭제나 데이터 경로 변경을 섞지 않습니다. 원본 일본어판 및 `com.ccs21.UMOKorTest` 개발판과는 별도 앱입니다. 기존 설치본을 제거하도록 안내하지 마세요.
@@ -37,7 +37,7 @@ Unity Hub에서 프로젝트 `Unity`를 한 번 열어 임포트를 마치고 �
 
 이후에는 **`-InitializeSigning`을 빼고 같은 서명 폴더**로 실행합니다. 이미 키가 있는 경우 초기화는 실패하게 되어 있습니다. 새 PC에서 임의로 새 키를 만들면 기존 사용자는 덮어 업데이트할 수 없습니다.
 
-출력: `Unity/Build/Android/UMO_Kor-1.1.17-ko-beta.13.apk`. 준비 로그는 `Logs/android-prepare.log`, 빌드 로그는 `Logs/android-release.log`입니다. 공개 빌드는 `BuildOptions.None`이며 서명 정보가 없으면 중단됩니다. 개발용 `BuildAndroid`/`BuildParallelTest` 결과를 릴리스에 올리지 마세요.
+출력: `Unity/Build/Android/UMO_Kor-1.1.17-ko-beta.14.apk`. 준비 로그는 `Logs/android-prepare.log`, 빌드 로그는 `Logs/android-release.log`입니다. 공개 빌드는 `BuildOptions.None`이며 서명 정보가 없으면 중단됩니다. 개발용 `BuildAndroid`/`BuildParallelTest` 결과를 릴리스에 올리지 마세요.
 
 ## 서명 키 보관 및 복구
 
@@ -55,7 +55,7 @@ SDK Build Tools의 `apksigner.bat verify --verbose --print-certs <APK>`로 서�
 
 ```powershell
 .\Tools\Build\Verify-AndroidRelease.ps1 `
-  -Apk '.\Unity\Build\Android\UMO_Kor-1.1.17-ko-beta.13.apk' `
+  -Apk '.\Unity\Build\Android\UMO_Kor-1.1.17-ko-beta.14.apk' `
   -BuildTools 'D:\Android\Sdk\build-tools\28.0.3' `
   -Jdk 'C:\Program Files\Unity\Hub\Editor\2018.4.36f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK'
 ```
@@ -67,4 +67,11 @@ SDK Build Tools의 `apksigner.bat verify --verbose --print-certs <APK>`로 서�
 
 실기에서는 원본 앱을 건드리지 말고 배포판 신규 설치, 서버 데이터 설치, 한국어 표시를 점검합니다. 후속판에서는 이전 배포판의 테스트 프로필을 백업한 뒤 **삭제 없이 업데이트**하여 세이브와 다운로드 데이터를 확인합니다. 빌드/서명 검사만으로 실기 테스트를 통과했다고 표시하지 마세요.
 
-커밋 대상은 소스·번역·문서뿐입니다. `git diff --cached --name-only`를 검토하고 아카이브, PC 패치, 생성된 캐시, 개인 세이브, 키/암호가 없는지 확인합니다. APK는 Git 커밋 대신 GitHub **Pre-release** 자산으로 올립니다. 릴리스 노트에는 알려진 오류, 이미지 미번역, 실기 검사 여부를 기록합니다.
+커밋 대상은 소스·번역·문서뿐입니다. `git diff --cached --name-only`를 검토하고 아카이브, PC 패치, 생성된 캐시, 개인 세이브, 키/암호가 없는지 확인합니다. APK는 Git 커밋 대신 GitHub 릴리스 자산으로 올립니다. 릴리스 노트에는 알려진 오류, 이미지 미번역, 실기 검사 여부를 기록합니다.
+
+## 다음 업데이트 방침 (2026-09-28 사용자 확인)
+
+- 사용자가 beta.13을 Android 기기에 업데이트하여 검증 완료했다고 확인했습니다. 구체적인 전곡·전 의상 검증까지 완료한 것으로 확대 해석하지 않습니다.
+- 현재 코드·작업용 빌드·공개 beta.13 릴리스를 유지합니다. 사용자가 이미지 수정 분량이 모였다고 알리면 다음 업데이트를 진행합니다. 그 전에는 추가 빌드·푸시·릴리스 변경을 하지 않습니다.
+- 다음 릴리스부터 버전명과 태그의 `beta` 표기는 유지하되 GitHub에서는 **일반 Release**로 공개합니다 (`prerelease=false`, 공개 시 `draft=false`). 기존 beta.13의 Pre-release 상태는 변경하지 않습니다.
+- 다음 업데이트에서도 Android/PC에 같은 최신 검수 이미지를 반영하고, develop/main 반영 및 APK·Android용 ZIP·PC용 ZIP의 세 배포 파일을 유지합니다.

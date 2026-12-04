@@ -19,11 +19,13 @@ if ($Clean) {
 
 if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Korean image manifest is missing.' }
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
-if (@($manifest.images).Count -ne 78) { throw "Expected 78 Korean images, found $(@($manifest.images).Count)." }
+if (@($manifest.images).Count -eq 0) { throw 'Korean image manifest is empty.' }
+if (@($manifest.images.resourceId | Select-Object -Unique).Count -ne @($manifest.images).Count) { throw 'Duplicate Korean image resource IDs.' }
 
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 $expectedFiles = @('manifest.bytes')
 foreach ($image in $manifest.images) {
+    if ($image.file -ne [IO.Path]::GetFileName($image.file) -or $image.resourceId -notmatch '^[a-zA-Z0-9_]+$') { throw 'Invalid Korean image resource path.' }
     $input = Join-Path $source $image.file
     if (!(Test-Path -LiteralPath $input -PathType Leaf)) { throw "Korean image is missing: $($image.file)" }
     $actualHash = (Get-FileHash -LiteralPath $input -Algorithm SHA256).Hash.ToLowerInvariant()
