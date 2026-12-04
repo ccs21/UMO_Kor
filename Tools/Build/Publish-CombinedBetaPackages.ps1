@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Apk,
     [Parameter(Mandatory=$true)][string]$WindowsGuidePdf,
     [Parameter(Mandatory=$true)][string]$AndroidGuidePng,
+    [string]$ReleaseNotes,
     [string]$DateStamp = '20260910',
     [string]$OutputDirectory
 )
@@ -13,6 +14,7 @@ $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
 $required = @($Apk, $WindowsGuidePdf, $AndroidGuidePng)
+if ($ReleaseNotes) { $required += $ReleaseNotes }
 foreach ($file in $required) { if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required release file not found: $file" } }
 
 $staging = Join-Path $OutputDirectory ('.staging-' + [Guid]::NewGuid().ToString('N'))
@@ -28,6 +30,10 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo 'Tools/Windows/PC_SERVER.md') -Destination (Join-Path $androidStage 'README_KO.md') -Force
     Copy-Item -LiteralPath $Apk -Destination (Join-Path $androidStage (Split-Path $Apk -Leaf)) -Force
     Copy-Item -LiteralPath $AndroidGuidePng -Destination (Join-Path $androidStage (Split-Path $AndroidGuidePng -Leaf)) -Force
+    if ($ReleaseNotes) {
+        Copy-Item -LiteralPath $ReleaseNotes -Destination (Join-Path $windowsStage 'RELEASE_NOTES_KO.md') -Force
+        Copy-Item -LiteralPath $ReleaseNotes -Destination (Join-Path $androidStage 'RELEASE_NOTES_KO.md') -Force
+    }
 
     $windowsZip = Join-Path $OutputDirectory ("UMO_Kor_For_windows_${DateStamp}.zip")
     $androidZip = Join-Path $OutputDirectory ("UMO_Kor_For_Android_${DateStamp}.zip")

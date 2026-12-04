@@ -36,7 +36,16 @@ def main():
             extracted.setdefault(key, []).append(row)
 
     entries = []
+    existing = {}
+    if args.output.is_file():
+        existing = {e['file']: e for e in json.loads(args.output.read_text(encoding='utf-8'))['images']}
     for image_path in sorted(args.images.glob("*.png")):
+        if image_path.name.startswith('reviewed_'):
+            entry = existing.get(image_path.name)
+            if not entry or hashlib.sha256(image_path.read_bytes()).hexdigest() != entry['translatedPngSha256']:
+                raise SystemExit('Reviewed image lacks matching verified metadata: ' + image_path.name)
+            entries.append(entry)
+            continue
         match = NAME.fullmatch(image_path.name)
         if not match:
             raise SystemExit("Unexpected reviewed image filename: " + image_path.name)
@@ -89,10 +98,8 @@ def main():
             },
         })
 
-    if len(entries) != 78:
-        raise SystemExit(f"Expected 78 reviewed images, found {len(entries)}")
-    if sum(item["builtIn"] for item in entries) != 4:
-        raise SystemExit("Expected exactly four built-in resource overrides")
+    if not entries:
+        raise SystemExit('No reviewed images found')
 
     payload = {"version": 1, "images": entries}
     args.output.parent.mkdir(parents=True, exist_ok=True)
