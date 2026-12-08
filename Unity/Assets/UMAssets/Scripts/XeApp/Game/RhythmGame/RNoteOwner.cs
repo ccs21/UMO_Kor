@@ -709,7 +709,7 @@ namespace XeApp.Game.RhythmGame
 						RhythmGameConsts.NoteResult res = activeLongList[i].lastRNoteObject.rNote.CalcEvaluation(evaluationOffsetMillisec[activeLongList[i].lastRNoteObject.rNote.noteInfo.trackID]);
 						if (res == RhythmGameConsts.NoteResult.Exempt)
 							res = RhythmGameConsts.NoteResult.Miss;
-						#if !UNITY_EDITOR && !UNITY_STANDALONE // PC: release at the tail timing, no physical swipe required.
+						#if !UNITY_EDITOR && !UNITY_STANDALONE && !UMO_ANDROID_PAD // PC/pad: release at the tail timing, no physical swipe required.
 						if(activeLongList[i].lastRNoteObject.rNote.noteInfo.flick != MusicScoreData.FlickType.None)
 							res = RhythmGameConsts.NoteResult.Miss;
 						#endif
@@ -726,14 +726,14 @@ namespace XeApp.Game.RhythmGame
 			{
 				if(activeSlideList[i].touchFingerId != -1 && activeSlideList[i].touchFingerId == fingerId && !activeSlideList[i].IsPauseKeep)
 				{
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 					if (activeSlideList[i].lastRNoteObject.IsJudged())
 						continue;
 #endif
 					if(activeSlideList[i].gameObject.activeSelf)
 					{
 						RhythmGameConsts.NoteResult res = RhythmGameConsts.NoteResult.Miss;
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 						// Finger ownership follows the complete slide chain; PC releases the starting key.
 						if (true)
 #else
@@ -747,7 +747,7 @@ namespace XeApp.Game.RhythmGame
 						}
 						if (res == RhythmGameConsts.NoteResult.Exempt)
 							res = RhythmGameConsts.NoteResult.Miss;
-#if !UNITY_STANDALONE
+#if !UNITY_STANDALONE && !UMO_ANDROID_PAD
 						if (activeSlideList[i].lastRNoteObject.rNote.noteInfo.flick != MusicScoreData.FlickType.None)
 							res = RhythmGameConsts.NoteResult.Miss;
 #endif
@@ -901,7 +901,7 @@ namespace XeApp.Game.RhythmGame
 			{
 				if(activeSlideList[i].touchFingerId == fingerId)
 				{
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 					if (activeSlideList[i].lastRNoteObject.IsJudged())
 						continue;
 #endif
@@ -909,7 +909,7 @@ namespace XeApp.Game.RhythmGame
 					{
 						if(activeSlideList[i].lastRNoteObject.rNote.noteInfo.longTouch == MusicScoreData.TouchState.Continue)
 						{
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 							// Intermediate lane changes remain visual: the original held finger owns them.
 							if (true)
 #else

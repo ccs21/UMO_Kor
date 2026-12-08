@@ -39,7 +39,7 @@ namespace XeApp.Game.RhythmGame
 		// RVA: 0xDBDB6C Offset: 0xDBDB6C VA: 0xDBDB6C
 		public RhythmGameConsts.NoteResult CalcEvaluation(int gapMilliSec, int skillEffect)
 		{
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 			// Shared by hit evaluation and pass/expiry evaluation, so the late
 			// assistance window cannot expire before a valid assisted input.
 			skillEffect += UMOPcRuntime.Settings.AssistMs;

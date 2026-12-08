@@ -39,6 +39,8 @@ Unity Hub에서 프로젝트 `Unity`를 한 번 열어 임포트를 마치고 �
 
 출력: `Unity/Build/Android/UMO_Kor-1.1.17-ko-beta.16.apk`. 준비 로그는 `Logs/android-prepare.log`, 빌드 로그는 `Logs/android-release.log`입니다. 공개 빌드는 `BuildOptions.None`이며 서명 정보가 없으면 중단됩니다. 개발용 `BuildAndroid`/`BuildParallelTest` 결과를 릴리스에 올리지 마세요.
 
+게임패드 전용 별도 앱(`com.ccs21.umokor.pad`)은 같은 명령에 `-Pad`를 붙여 빌드합니다. [Android 게임패드판 안내](ANDROID_PAD.md)를 참고하세요.
+
 ## 서명 키 보관 및 복구
 
 서명 폴더는 저장소 밖에 두고 현재 Windows 계정과 SYSTEM만 접근하도록 설정됩니다. `umo-kor-release.jks`는 개인 키, `release.password.dpapi`는 암호화된 키 암호입니다. 둘 다 Git/Release/채팅/로그에 공개하면 안 됩니다.

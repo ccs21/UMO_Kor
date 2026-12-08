@@ -513,7 +513,7 @@ namespace XeApp.Game.RhythmGame
 					}
 				}
 			}
-			#if !UNITY_ANDROID
+			#if !UNITY_ANDROID || UMO_ANDROID_PAD
 			for(int i = 0; i < (int)InputManager.KeyTouchInfoRecord.KeyType.Num; i++)
 			{
 				InputManager.KeyTouchInfoRecord record = InputManager.Instance.GetKeyTouchInfoRecord((InputManager.KeyTouchInfoRecord.KeyType)i);
@@ -531,10 +531,10 @@ namespace XeApp.Game.RhythmGame
 				delegateCheckInput(inputSaver);
 		}
 
-#if !UNITY_ANDROID
+#if !UNITY_ANDROID || UMO_ANDROID_PAD
 		private void CheckInputFromKeyTouchInfo(InputManager.KeyTouchInfoRecord tir, int touchId)
 		{
-#if UNITY_STANDALONE
+#if UNITY_STANDALONE || UMO_ANDROID_PAD
 			// Input can arrive while the stage/HUD is still being initialized.
 			if(inputSaver == null || refRNoteOwner == null || refRhytmGamePlayer == null ||
 				isActiveLineCallback == null || touchRectScreenPos == null)

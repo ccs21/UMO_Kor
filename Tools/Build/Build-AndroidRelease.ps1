@@ -4,7 +4,9 @@ param(
     [Parameter(Mandatory=$true)][string]$Ndk,
     [Parameter(Mandatory=$true)][string]$Jdk,
     [Parameter(Mandatory=$true)][string]$SigningDirectory,
-    [switch]$InitializeSigning
+    [switch]$InitializeSigning,
+    # Build the separate gamepad edition (com.ccs21.umokor.pad) instead of the regular APK.
+    [switch]$Pad
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -46,7 +48,8 @@ $env:UMO_RELEASE_KEYSTORE = $key
 $env:UMO_RELEASE_KEY_ALIAS = 'umo-kor-release'
 $env:UMO_RELEASE_STORE_PASS = $credential.GetNetworkCredential().Password
 $env:UMO_RELEASE_KEY_PASS = $env:UMO_RELEASE_STORE_PASS
-$log = Join-Path $repo 'Logs/android-release.log'
+$buildMethod = if ($Pad) { 'UMOKoreanAndroidBuild.BuildPadRelease' } else { 'UMOKoreanAndroidBuild.BuildRelease' }
+$log = Join-Path $repo $(if ($Pad) { 'Logs/android-pad-release.log' } else { 'Logs/android-release.log' })
 New-Item -ItemType Directory -Path (Split-Path $log) -Force | Out-Null
 try {
     # Restore resources in a separate import run before Android's build map is cached.
@@ -54,7 +57,7 @@ try {
     $prepare = Start-Process -FilePath $Unity -WindowStyle Hidden -PassThru -ArgumentList @('-batchmode','-quit','-projectPath',('"' + (Join-Path $repo 'Unity') + '"'),'-buildTarget','Android','-executeMethod','UMOKoreanWindowsBuild.RestoreResources','-logFile',('"' + $prepareLog + '"'))
     $prepare.WaitForExit()
     if ($prepare.ExitCode -ne 0) { throw "Android preparation failed. See $prepareLog" }
-    $process = Start-Process -FilePath $Unity -WindowStyle Hidden -PassThru -ArgumentList @('-batchmode','-quit','-projectPath',('"' + (Join-Path $repo 'Unity') + '"'),'-buildTarget','Android','-executeMethod','UMOKoreanAndroidBuild.BuildRelease','-logFile',('"' + $log + '"'))
+    $process = Start-Process -FilePath $Unity -WindowStyle Hidden -PassThru -ArgumentList @('-batchmode','-quit','-projectPath',('"' + (Join-Path $repo 'Unity') + '"'),'-buildTarget','Android','-executeMethod',$buildMethod,'-logFile',('"' + $log + '"'))
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "Android release build failed. See $log" }
     if (!(Select-String -LiteralPath $log -SimpleMatch 'UMO Korean Android build: result=Succeeded, errors=0')) { throw 'Unity did not report a successful release build.' }
