@@ -20,6 +20,12 @@ public static class UMOKoreanAndroidBuild
     public const string ReleaseVersion = "1.1.17-ko-beta.16";
     public const int ReleaseVersionCode = 10016;
     private const string KoreanProductName = "\uC6B0\uD0C0\uB9C8\uD06C\uB85C\uC2A4";
+    // Gamepad edition: a separate app (own package, data and saves) that uses the
+    // Windows lane mapping, long-note release rules and judgement assistance.
+    public const string PadReleasePackage = "com.ccs21.umokor.pad";
+    public const string PadDefine = "UMO_ANDROID_PAD";
+    private const string PadDebugOutput = "Build/Android/UMO_Kor_Pad-debug.apk";
+    private const string KoreanPadProductName = KoreanProductName + " \uD328\uB4DC";
 
     public static void BuildAndroid()
     {
@@ -31,9 +37,42 @@ public static class UMOKoreanAndroidBuild
         Build(ParallelTestOutput, ParallelTestPackage, KoreanProductName);
     }
 
+    public static void BuildPadDebug()
+    {
+        WithPadDefine(() => Build(PadDebugOutput, PadReleasePackage, KoreanPadProductName));
+    }
+
+    public static void BuildPadRelease()
+    {
+        WithPadDefine(() => BuildSignedRelease("Build/Android/UMO_Kor_Pad-" + ReleaseVersion + ".apk", PadReleasePackage, KoreanPadProductName));
+    }
+
+    // The player scripts are compiled with the defines that are set when
+    // BuildPlayer runs. Always restore the shared project setting afterwards.
+    private static void WithPadDefine(Action build)
+    {
+        string original = PlayerSettings.GetScriptingDefineSymbolsForGroup(BuildTargetGroup.Android);
+        var symbols = original.Split(';').Select(x => x.Trim()).Where(x => x.Length > 0 && x != PadDefine).ToList();
+        symbols.Add(PadDefine);
+        try
+        {
+            PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.Android, string.Join(";", symbols.ToArray()));
+            build();
+        }
+        finally
+        {
+            PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.Android, original);
+        }
+    }
+
     // Never use a debug certificate for a public beta. Keep this identity and
     // the private signing key for all future in-place Korean edition updates.
     public static void BuildRelease()
+    {
+        BuildSignedRelease("Build/Android/UMO_Kor-" + ReleaseVersion + ".apk", ReleasePackage, KoreanProductName);
+    }
+
+    private static void BuildSignedRelease(string output, string package, string productName)
     {
         string keyStore = RequireEnvironment("UMO_RELEASE_KEYSTORE");
         RequirePath(keyStore);
@@ -54,7 +93,7 @@ public static class UMOKoreanAndroidBuild
             PlayerSettings.Android.keyaliasPass = keyPass;
             PlayerSettings.bundleVersion = ReleaseVersion;
             PlayerSettings.Android.bundleVersionCode = ReleaseVersionCode;
-            Build("Build/Android/UMO_Kor-" + ReleaseVersion + ".apk", ReleasePackage, KoreanProductName, BuildOptions.None);
+            Build(output, package, productName, BuildOptions.None);
         }
         finally
         {

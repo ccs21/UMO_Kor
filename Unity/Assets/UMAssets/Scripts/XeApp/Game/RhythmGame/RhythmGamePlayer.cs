@@ -2978,7 +2978,7 @@ namespace XeApp.Game.RhythmGame
 				return;
 			if(!uiController.Hud.IsInputAccept())
 				return;
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 			// BeganTouch synchronously invokes JudgedNoteEffect. The generic push
 			// and long-hold loop share an animator; play push first, not after the
 			// successful hold loop. Keep each track's existing finger ownership.
@@ -2993,7 +2993,7 @@ namespace XeApp.Game.RhythmGame
 			}
 			if (isVisiblePauseWindow)
 				return;
-#if !UNITY_STANDALONE_WIN || UNITY_EDITOR
+#if (!UNITY_STANDALONE_WIN && !UMO_ANDROID_PAD) || UNITY_EDITOR
 			uiController.Hud.ShowTouchEffect(lineNo, fingerId);
 #endif
 		}

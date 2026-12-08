@@ -86,6 +86,10 @@ namespace XeSys
 			if(Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer || RuntimeSettings.CurrentSettings.UseTouchScreen)
 			{
 				MobileAction();
+#if UMO_ANDROID_PAD
+				// Gamepad edition: touch stays available; the pad drives lanes like the PC build.
+				KeyboardAction();
+#endif
 			}
 			else
 			{
@@ -372,7 +376,7 @@ namespace XeSys
 		// // RVA: 0x1EF793C Offset: 0x1EF793C VA: 0x1EF793C
 		// public void Debug() { }
 
-#if !UNITY_ANDROID
+#if !UNITY_ANDROID || UMO_ANDROID_PAD
 		// UMO
 		public class KeyTouchInfoRecord : TouchInfoRecord
 		{
@@ -410,7 +414,7 @@ namespace XeSys
 
 		void KeyboardAction()
 		{
-#if !UNITY_STANDALONE_WIN || UNITY_EDITOR
+#if (!UNITY_STANDALONE_WIN && !UMO_ANDROID_PAD) || UNITY_EDITOR
 			List<KeyCode> keysTocheck = new List<KeyCode>();
 			keysTocheck.Add(RuntimeSettings.CurrentSettings.Lane1Touch);
 			keysTocheck.Add(RuntimeSettings.CurrentSettings.Lane2Touch);
@@ -435,7 +439,7 @@ namespace XeSys
 				KeyTouchInfoRecord keyTouchInfo = keysInfo[i];
 				TouchPhase phase = TouchPhase.Began;
 				Vector2 position = Vector2.zero;
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UMO_ANDROID_PAD) && !UNITY_EDITOR
 				int pcTransition = UMOPcRuntime.ReadTransition(i, XeApp.Game.Common.RhythmGameConsts.LineNum);
 				if (pcTransition < 0) { keyTouchInfo.UpdateReleased(); continue; }
 				phase = pcTransition == 0 ? TouchPhase.Began : (pcTransition == 1 ? TouchPhase.Ended : TouchPhase.Stationary);
@@ -459,7 +463,9 @@ namespace XeSys
 				}
 #endif
 				keyTouchInfo.Update(phase, position);
+#if !UNITY_ANDROID
 				UMODebugger.Instance.AddInputInfo(keyTouchInfo, phase);
+#endif
 			}
 		}
 

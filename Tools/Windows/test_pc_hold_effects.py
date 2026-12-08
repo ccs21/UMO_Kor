@@ -35,7 +35,7 @@ class Test {
   var t=new Test(); t.rNoteOwner.Hud=t.uiController.Hud;
   t.BeganTouchEventCallback(0,0);t.BeganTouchEventCallback(3,1);
   if(t.rNoteOwner.Hits!=2)throw new Exception("Both hits must be processed");
-#if UNITY_STANDALONE_WIN
+#if UNITY_STANDALONE_WIN || UMO_ANDROID_PAD
   string expected="long";
 #else
   string expected="push"; // unchanged original callback ordering
@@ -50,7 +50,7 @@ output.mkdir(parents=True, exist_ok=True)
 program = output / "HoldEffects.cs"
 program.write_text(support.replace("METHOD", method), encoding="utf-8-sig")
 compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-for define in ("UNITY_STANDALONE_WIN", "UNITY_ANDROID"):
-    executable = output / ("Hold-" + define + ".exe")
+for define in ("UNITY_STANDALONE_WIN", "UNITY_ANDROID", "UNITY_ANDROID;UMO_ANDROID_PAD"):
+    executable = output / ("Hold-" + define.replace(";", "-") + ".exe")
     subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/define:" + define, "/out:" + str(executable), str(program)], check=True)
     subprocess.run([str(executable)], check=True)

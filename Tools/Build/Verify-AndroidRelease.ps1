@@ -1,13 +1,15 @@
 param(
     [Parameter(Mandatory=$true)][string]$Apk,
     [Parameter(Mandatory=$true)][string]$BuildTools,
-    [Parameter(Mandatory=$true)][string]$Jdk
+    [Parameter(Mandatory=$true)][string]$Jdk,
+    [switch]$Pad
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $builder = [IO.File]::ReadAllText((Join-Path $repo 'Unity/Assets/Editor/UMOKoreanAndroidBuild.cs'))
-$package = [regex]::Match($builder, 'ReleasePackage = "([^"]+)"').Groups[1].Value
+$packageField = if ($Pad) { 'PadReleasePackage' } else { 'ReleasePackage' }
+$package = [regex]::Match($builder, '\b' + $packageField + ' = "([^"]+)"').Groups[1].Value
 $version = [regex]::Match($builder, 'ReleaseVersion = "([^"]+)"').Groups[1].Value
 $code = [regex]::Match($builder, 'ReleaseVersionCode = (\d+)').Groups[1].Value
 $expectedCert = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'release-certificate.sha256')).Trim()
