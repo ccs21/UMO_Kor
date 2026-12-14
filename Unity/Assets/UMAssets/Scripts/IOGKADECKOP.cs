@@ -506,8 +506,10 @@ public class IOGKADECKOP_TitleSceneDetail
 				bool b2 = HDEEBKIFLNI_NetLinkageManager.HHCJCDFCLOB_Instance.EPAKLDBFECD_IsLinked(HDEEBKIFLNI_NetLinkageManager.DGNPPLKNCGH_PlatformLink.OKEAEMBLENP_Facebook/*2*/);
 				bool b3 = HDEEBKIFLNI_NetLinkageManager.HHCJCDFCLOB_Instance.EPAKLDBFECD_IsLinked(HDEEBKIFLNI_NetLinkageManager.DGNPPLKNCGH_PlatformLink.LMODEBIKEBC_Line/*1*/);
 				bool b4 = GameManager.Instance.localSave.EPJOACOONAC_GetSave().OFMECFHNCHA_Popup.MDBINDIACKP_CanShowPopup(ILDKBCLAFPB.EHNBPANMAKA_Popup.FEGJEHDIEMM_Type.HLFFEADNEHB_AccountBindPopup/*1*/);
-				int snsCoopPopupDisable = IMMAOANGPNK_NetMasterDataManager.HHCJCDFCLOB_Instance.NKEBMCIMJND_Database.GDEKCOOBLMA_System.LPJLEHAJADA_GetIntParam("sns_coop_popup_disable", 0);
-				if (HDEEBKIFLNI_NetLinkageManager.HHCJCDFCLOB_Instance.OJOFAOEGEIP_IsVersionValid(HDEEBKIFLNI_NetLinkageManager.DGNPPLKNCGH_PlatformLink.LMODEBIKEBC_Line/*1*/))
+				// UMO Korean: the SNS link reminder at launch is never useful offline, so it is always disabled.
+				// Original: IMMAOANGPNK_NetMasterDataManager...GetIntParam("sns_coop_popup_disable", 0)
+				int snsCoopPopupDisable = 1;
+				if (snsCoopPopupDisable < 1 && HDEEBKIFLNI_NetLinkageManager.HHCJCDFCLOB_Instance.OJOFAOEGEIP_IsVersionValid(HDEEBKIFLNI_NetLinkageManager.DGNPPLKNCGH_PlatformLink.LMODEBIKEBC_Line/*1*/))
 				{
 					bool LFAFFICDFMJ_Done = false;
 					JHHBAFKMBDL_NetUIControl.HHCJCDFCLOB_Instance.NELJJPGFGOA(() =>

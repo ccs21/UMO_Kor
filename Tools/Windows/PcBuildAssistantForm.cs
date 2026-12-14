@@ -39,17 +39,29 @@ public sealed class PcBuildAssistantForm : Form
     private string gitExe, pythonExe;
     private string pythonArgsPrefix = "";
     private bool busy;
+    private readonly bool updateMode;
+    private const string LatestReleaseApi = "https://api.github.com/repos/ccs21/UMO_Kor/releases/latest";
+    private const string AssistantPointerFile = "UMO_PC_Build_Assistant.path";
 
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new PcBuildAssistantForm());
+        bool update = false; string workspaceArg = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (String.Equals(args[i], "--update", StringComparison.OrdinalIgnoreCase)) update = true;
+            else if (String.Equals(args[i], "--workspace", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) workspaceArg = args[++i];
+        }
+        Application.Run(new PcBuildAssistantForm(update, workspaceArg));
     }
 
-    public PcBuildAssistantForm()
+    public PcBuildAssistantForm() : this(false, null) { }
+
+    public PcBuildAssistantForm(bool update, string workspaceArg)
     {
+        updateMode = update;
         Text = "우타마크로스 PC 빌드 도우미";
         Font = new Font("Malgun Gothic", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -62,6 +74,7 @@ public sealed class PcBuildAssistantForm : Form
         };
 
         string defaultRoot = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
+        if (!String.IsNullOrEmpty(workspaceArg) && Directory.Exists(workspaceArg)) defaultRoot = Path.GetFullPath(workspaceArg);
         workspace.Text = defaultRoot;
         archiveFolder.Text = Path.Combine(defaultRoot, "Archives");
         unityPath.Text = FindUnity();
@@ -86,7 +99,7 @@ public sealed class PcBuildAssistantForm : Form
         footer.Controls.Add(back); footer.Controls.Add(next); Controls.Add(footer);
         pages.SendToBack(); header.BringToFront(); footer.BringToFront();
         UpdateNavigation();
-        Shown += async delegate { await RefreshTools(); };
+        Shown += async delegate { await RefreshTools(); await CheckForUpdate(updateMode); };
     }
 
     private TabPage BasePage(int index, string description, out FlowLayoutPanel flow)
@@ -129,6 +142,7 @@ public sealed class PcBuildAssistantForm : Form
         flow.Controls.Add(ProgressPanel(2));
         cloneBuild.Text = "Git 클론 및 PC 빌드"; cloneBuild.Size = new Size(300, 48); cloneBuild.Font = new Font(Font, FontStyle.Bold); cloneBuild.Click += async delegate { await CloneAndBuild(); }; flow.Controls.Add(cloneBuild);
         flow.Controls.Add(ActionButton("빌드 상태 새로고침", async delegate { await RefreshBuild(); }));
+        flow.Controls.Add(ActionButton("새 버전 확인 및 업데이트", async delegate { await CheckForUpdate(true, true); }, 330));
         return page;
     }
 
@@ -358,17 +372,115 @@ public sealed class PcBuildAssistantForm : Form
                 WriteBuildSignature(buildSignature);
             }
             SetProgress(2, 95, "3/3 빌드 결과 파일 검사 중", false);
-            VerifyBuildFiles(); SetState(2, true, "Git 클론, PC 빌드와 기본 파일 검증을 통과했습니다.");
+            VerifyBuildFiles(); WriteAssistantPointer(); SetState(2, true, "Git 클론, PC 빌드와 기본 파일 검증을 통과했습니다.");
             SetProgress(2, 100, "소스 준비, 빌드 및 검사 완료", false);
         }
         catch (Exception e) { SetProgressFailed(2, e.Message); SetState(2, false, e.Message); ShowError(e); }
         finally { SetBusy(false); }
     }
 
+    // Reads the Korean patch version of the checked-out source. Sources from before 1.0.0 have no version file.
+    private string LocalPatchVersion()
+    {
+        string file = Path.Combine(RepoRoot(), "Unity", "Assets", "Scripts", "UMOKoreanVersion.cs");
+        if (!File.Exists(file)) return Directory.Exists(Path.Combine(RepoRoot(), ".git")) ? "0.0.0" : null;
+        Match match = Regex.Match(File.ReadAllText(file), "Current\\s*=\\s*\"([^\"]+)\"");
+        return match.Success ? match.Groups[1].Value : "0.0.0";
+    }
+
+    private static bool IsNewerVersion(string candidate, string current)
+    {
+        // Pre-1.0.0 tags (1.1.17-ko-beta.N) used the game version as the number; they are always older.
+        if ((candidate ?? "").IndexOf("-ko-", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        Match a = Regex.Match(candidate ?? "", "^(\\d+)\\.(\\d+)\\.(\\d+)(.*)$"), b = Regex.Match(current ?? "", "^(\\d+)\\.(\\d+)\\.(\\d+)(.*)$");
+        if (!a.Success || !b.Success) return false;
+        for (int i = 1; i <= 3; i++)
+        {
+            int x = Int32.Parse(a.Groups[i].Value), y = Int32.Parse(b.Groups[i].Value);
+            if (x != y) return x > y;
+        }
+        string sa = a.Groups[4].Value, sb = b.Groups[4].Value;
+        if (sa == sb) return false;
+        if (sa.Length == 0) return true;
+        if (sb.Length == 0) return false;
+        return String.CompareOrdinal(sa, sb) > 0;
+    }
+
+    private static async Task<string> FetchLatestReleaseTag()
+    {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        using (var client = new WebClient())
+        {
+            client.Encoding = Encoding.UTF8;
+            client.Headers[HttpRequestHeader.UserAgent] = "UMO-Kor-PC-Build-Assistant";
+            client.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+            string json = await client.DownloadStringTaskAsync(LatestReleaseApi);
+            Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+            return tag.Success ? tag.Groups[1].Value : null;
+        }
+    }
+
+    // forced: started from the game's update button or the update button here, so no extra question
+    // for a newer release. Otherwise the user is asked once when the assistant opens.
+    private async Task CheckForUpdate(bool forced, bool manual = false)
+    {
+        string local = LocalPatchVersion();
+        if (local == null) { if (manual) MessageBox.Show(this, "아직 PC 빌드를 하지 않았습니다. 3단계의 [Git 클론 및 PC 빌드]를 먼저 진행하세요.", Text); return; }
+        string tag;
+        try { tag = await FetchLatestReleaseTag(); }
+        catch (Exception e) { if (forced || manual) MessageBox.Show(this, "새 버전을 확인하지 못했습니다: " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (String.IsNullOrEmpty(tag)) return;
+        string latest = tag.TrimStart('v', 'V');
+        if (!IsNewerVersion(latest, local))
+        {
+            if (forced || manual) MessageBox.Show(this, "이미 최신 버전입니다. (현재 " + local + ", 최신 릴리스 " + tag + ")", Text);
+            return;
+        }
+        if (!forced && MessageBox.Show(this, "새 버전 " + tag + "이(가) 나왔습니다. (현재 " + local + ")\r\n\r\n지금 소스를 받아 다시 빌드할까요? 세이브와 게임 데이터는 유지됩니다.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+            return;
+        await RunUpdate(tag);
+    }
+
+    private async Task RunUpdate(string tag)
+    {
+        pages.SelectedIndex = 2;
+        await RefreshPackages();
+        if (!complete[0] || !complete[1])
+        {
+            MessageBox.Show(this, "1·2단계 도구나 패키지 확인이 끝나지 않아 업데이트를 진행할 수 없습니다. 해당 페이지를 확인한 뒤 [새 버전 확인 및 업데이트]를 다시 눌러 주세요.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            pages.SelectedIndex = complete[0] ? 1 : 0;
+            return;
+        }
+        await CloneAndBuild();
+        if (!complete[2]) return; // CloneAndBuild already showed the error
+        try
+        {
+            if (Directory.Exists(GameDataRoot())) CopyCurrentManifests();
+            AppendLog("업데이트 완료: " + tag);
+        }
+        catch (Exception e) { ShowError(e); return; }
+        string game = Path.Combine(GameRoot(), "UMO_Kor.exe");
+        bool dataReady = Directory.Exists(Path.Combine(GameDataRoot(), "db"));
+        if (dataReady && MessageBox.Show(this, tag + " 업데이트를 마쳤습니다. 게임을 실행할까요?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+        {
+            try { Process.Start(new ProcessStartInfo(game) { WorkingDirectory = GameRoot(), UseShellExecute = true }); Close(); }
+            catch (Exception e) { ShowError(e); }
+        }
+        else if (!dataReady)
+            MessageBox.Show(this, tag + " 빌드를 마쳤습니다. 이어서 4·5단계에서 게임 데이터를 배치하세요.", Text);
+    }
+
+    // Lets the game find this assistant for its in-game update button.
+    private void WriteAssistantPointer()
+    {
+        try { File.WriteAllText(Path.Combine(GameRoot(), AssistantPointerFile), Application.ExecutablePath, new UTF8Encoding(false)); }
+        catch (Exception e) { AppendLog("도우미 위치 기록 실패: " + e.Message); }
+    }
+
     private async Task RefreshBuild()
     {
         SetBusy(true);
-        try { SetProgress(2, 90, "빌드 파일 검사 중", true); await Task.Run((Action)VerifyBuildFiles); SetProgress(2, 100, "빌드 파일 검사 완료", false); SetState(2, true, "PC 빌드 파일이 확인되었습니다."); }
+        try { SetProgress(2, 90, "빌드 파일 검사 중", true); await Task.Run((Action)VerifyBuildFiles); SetProgress(2, 100, "빌드 파일 검사 완료", false); WriteAssistantPointer(); SetState(2, true, "PC 빌드 파일이 확인되었습니다."); }
         catch (Exception e) { SetProgressFailed(2, e.Message); SetState(2, false, "빌드 확인 실패: " + e.Message); }
         finally { SetBusy(false); }
     }

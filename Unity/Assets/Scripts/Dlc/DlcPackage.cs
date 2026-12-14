@@ -141,7 +141,7 @@ public class DlcPackage : ScriptableObject
 
     public bool IsUMOVersionCompatible()
     {
-        return IsVersionCompatible(Application.version, MinUMOVersion);
+        return IsVersionCompatible(UMOKoreanVersion.GameVersion, MinUMOVersion);
     }
 
     public static bool IsVersionCompatible(string currentVersion, string minimumVersion)
