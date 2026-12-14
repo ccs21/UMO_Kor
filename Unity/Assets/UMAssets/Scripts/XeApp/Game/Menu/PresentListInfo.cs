@@ -43,6 +43,11 @@ namespace XeApp.Game.Menu
 				{
 					case "特別ログインボーナスのプレゼントです。": msg = JpStringLiterals.UMO_login_38788_prize1_msg; break;
 					case "ログインボーナスのプレゼントです。": msg = JpStringLiterals.UMO_login_7740_prize2_msg; break;
+					default:
+						string ko = UMOPresentMessageKo.Translate(msg);
+						if (ko != null)
+							msg = ko;
+						break;
 				}
 			}
 			if(ReceLis)
