@@ -51,7 +51,7 @@ PC 설정 도구로 만든 `UMO_PC_Settings.ini`를 휴대폰의
   -Pad
 
 .\Tools\Build\Verify-AndroidRelease.ps1 -Pad `
-  -Apk '.\Unity\Build\Android\UMO_Kor_Pad-1.1.17-ko-beta.16.apk' `
+  -Apk '.\Unity\Build\Android\UMO_Kor_Pad-1.0.0.apk' `
   -BuildTools 'D:\Android\Sdk\build-tools\28.0.3' `
   -Jdk 'C:\Program Files\Unity\Hub\Editor\2018.4.36f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK'
 ```

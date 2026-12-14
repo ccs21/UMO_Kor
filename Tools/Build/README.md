@@ -46,7 +46,7 @@ Unity Hub에서 프로젝트 `Unity`를 한 번 열어 임포트를 마치고 �
 
 이후에는 **`-InitializeSigning`을 빼고 같은 서명 폴더**로 실행합니다. 이미 키가 있는 경우 초기화는 실패하게 되어 있습니다. 새 PC에서 임의로 새 키를 만들면 기존 사용자는 덮어 업데이트할 수 없습니다.
 
-출력: `Unity/Build/Android/UMO_Kor-1.1.17-ko-beta.16.apk`. 준비 로그는 `Logs/android-prepare.log`, 빌드 로그는 `Logs/android-release.log`입니다. 공개 빌드는 `BuildOptions.None`이며 서명 정보가 없으면 중단됩니다. 개발용 `BuildAndroid`/`BuildParallelTest` 결과를 릴리스에 올리지 마세요.
+출력: `Unity/Build/Android/UMO_Kor-1.0.0.apk`. 준비 로그는 `Logs/android-prepare.log`, 빌드 로그는 `Logs/android-release.log`입니다. 공개 빌드는 `BuildOptions.None`이며 서명 정보가 없으면 중단됩니다. 개발용 `BuildAndroid`/`BuildParallelTest` 결과를 릴리스에 올리지 마세요.
 
 게임패드 전용 별도 앱(`com.ccs21.umokor.pad`)은 같은 명령에 `-Pad`를 붙여 빌드합니다. [Android 게임패드판 안내](ANDROID_PAD.md)를 참고하세요.
 
@@ -66,7 +66,7 @@ SDK Build Tools의 `apksigner.bat verify --verbose --print-certs <APK>`로 서�
 
 ```powershell
 .\Tools\Build\Verify-AndroidRelease.ps1 `
-  -Apk '.\Unity\Build\Android\UMO_Kor-1.1.17-ko-beta.16.apk' `
+  -Apk '.\Unity\Build\Android\UMO_Kor-1.0.0.apk' `
   -BuildTools 'D:\Android\Sdk\build-tools\28.0.3' `
   -Jdk 'C:\Program Files\Unity\Hub\Editor\2018.4.36f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK'
 ```
