@@ -10,7 +10,9 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $builder = [IO.File]::ReadAllText((Join-Path $repo 'Unity/Assets/Editor/UMOKoreanAndroidBuild.cs'))
 $packageField = if ($Pad) { 'PadReleasePackage' } else { 'ReleasePackage' }
 $package = [regex]::Match($builder, '\b' + $packageField + ' = "([^"]+)"').Groups[1].Value
-$version = [regex]::Match($builder, 'ReleaseVersion = "([^"]+)"').Groups[1].Value
+$versionSource = [IO.File]::ReadAllText((Join-Path $repo 'Unity/Assets/Scripts/UMOKoreanVersion.cs'))
+$version = [regex]::Match($versionSource, 'Current = "([^"]+)"').Groups[1].Value
+if (!$version) { throw 'Cannot read UMOKoreanVersion.Current' }
 $code = [regex]::Match($builder, 'ReleaseVersionCode = (\d+)').Groups[1].Value
 $expectedCert = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'release-certificate.sha256')).Trim()
 $oldJava = $env:JAVA_HOME

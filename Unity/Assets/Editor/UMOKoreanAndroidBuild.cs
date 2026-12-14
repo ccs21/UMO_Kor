@@ -17,15 +17,16 @@ public static class UMOKoreanAndroidBuild
     private const string ParallelTestOutput = "Build/Android/UMO_Kor-parallel-test.apk";
     private const string ParallelTestPackage = "com.ccs21.UMOKorTest";
     public const string ReleasePackage = "com.ccs21.umokor";
-    public const string ReleaseVersion = "1.1.17-ko-beta.16";
-    public const int ReleaseVersionCode = 10016;
+    public const string ReleaseVersion = UMOKoreanVersion.Current;
+    // major*1000000 + minor*10000 + patch*100 (+ hotfix build). Must always increase.
+    public const int ReleaseVersionCode = 1000000;
     private const string KoreanProductName = "\uC6B0\uD0C0\uB9C8\uD06C\uB85C\uC2A4";
     // Gamepad edition: a separate app (own package, data and saves) that uses the
     // Windows lane mapping, long-note release rules and judgement assistance.
     public const string PadReleasePackage = "com.ccs21.umokor.pad";
     public const string PadDefine = "UMO_ANDROID_PAD";
     private const string PadDebugOutput = "Build/Android/UMO_Kor_Pad-debug.apk";
-    private const string KoreanPadProductName = KoreanProductName + " \uD328\uB4DC";
+    private const string KoreanPadProductName = KoreanProductName + " (\uAC8C\uC784\uD328\uB4DC\uC9C0\uC6D0)";
 
     public static void BuildAndroid()
     {

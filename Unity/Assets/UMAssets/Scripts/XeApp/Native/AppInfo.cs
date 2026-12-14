@@ -44,7 +44,8 @@ namespace XeApp.Native
             //"getVersionName"
             //Context var0 = UnityPlayer.currentActivity.getApplicationContext();
             //var2 = var0.getPackageManager().getPackageInfo(var0.getPackageName(), 0).versionName;
-            appVersion_ = Application.version+" / 5.3.1";
+            // Keep the original game version first (servers and DLC parse it), then the Korean patch version.
+            appVersion_ = UMOKoreanVersion.GameVersion + "-ko-" + UMOKoreanVersion.Current + " / 5.3.1";
 
             //"getVersionCode"
             //var0 = var1.getPackageManager().getPackageInfo(var1.getPackageName(), 0).versionCode;
