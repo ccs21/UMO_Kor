@@ -386,13 +386,8 @@ public class UMOAutoUpdater : MonoBehaviour
 #if UNITY_ANDROID
         try
         {
-            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-            using (var installer = new AndroidJavaClass("com.ccs21.umokor.update.UMOUpdateInstaller"))
-            {
-                string result = installer.CallStatic<string>("install", activity, apkPath);
-                Show(result == "permission" ? State.NeedsPermission : State.ReadyToInstall);
-            }
+            string result = AndroidInstaller.Install(apkPath);
+            Show(result == AndroidInstaller.NeedsPermission ? State.NeedsPermission : State.ReadyToInstall);
         }
         catch (Exception e)
         {
@@ -406,10 +401,7 @@ public class UMOAutoUpdater : MonoBehaviour
 #if UNITY_ANDROID
         try
         {
-            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-            using (var installer = new AndroidJavaClass("com.ccs21.umokor.update.UMOUpdateInstaller"))
-                installer.CallStatic("openInstallPermissionSettings", activity);
+            AndroidInstaller.OpenInstallPermissionSettings();
         }
         catch (Exception e)
         {
@@ -426,11 +418,8 @@ public class UMOAutoUpdater : MonoBehaviour
 #if UNITY_ANDROID
             try
             {
-                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var installer = new AndroidJavaClass("com.ccs21.umokor.update.UMOUpdateInstaller"))
-                    if (installer.CallStatic<bool>("canInstall", activity))
-                        Install();
+                if (AndroidInstaller.CanInstall())
+                    Install();
             }
             catch (Exception e)
             {
@@ -439,6 +428,100 @@ public class UMOAutoUpdater : MonoBehaviour
 #endif
         }
     }
+
+#if UNITY_ANDROID
+    // Opens the Android package installer for the downloaded APK. Written with JNI calls
+    // from C# instead of a Java plugin class: Unity did not compile the .java source into
+    // 1.0.0/1.0.1, which caused ClassNotFoundException. Android never allows a silent
+    // install; the user confirms it, and on Android 8+ allows "install unknown apps" once.
+    private static class AndroidInstaller
+    {
+        public const string Started = "started";
+        public const string NeedsPermission = "permission";
+        private const int FlagActivityNewTask = 0x10000000;
+        private const int FlagGrantReadUriPermission = 0x00000001;
+
+        private static AndroidJavaObject CurrentActivity()
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                return player.GetStatic<AndroidJavaObject>("currentActivity");
+        }
+
+        private static int SdkInt()
+        {
+            using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
+                return version.GetStatic<int>("SDK_INT");
+        }
+
+        public static bool CanInstall()
+        {
+            if (SdkInt() < 26)
+                return true;
+            using (var activity = CurrentActivity())
+            using (var pm = activity.Call<AndroidJavaObject>("getPackageManager"))
+                return pm.Call<bool>("canRequestPackageInstalls");
+        }
+
+        public static void OpenInstallPermissionSettings()
+        {
+            if (SdkInt() < 26)
+                return;
+            using (var activity = CurrentActivity())
+            using (var uriClass = new AndroidJavaClass("android.net.Uri"))
+            using (var uri = uriClass.CallStatic<AndroidJavaObject>("parse", "package:" + activity.Call<string>("getPackageName")))
+            using (var intent = new AndroidJavaObject("android.content.Intent", "android.settings.MANAGE_UNKNOWN_APP_SOURCES", uri))
+            {
+                intent.Call<AndroidJavaObject>("addFlags", FlagActivityNewTask).Dispose();
+                activity.Call("startActivity", intent);
+            }
+        }
+
+        public static string Install(string path)
+        {
+            if (!CanInstall())
+            {
+                OpenInstallPermissionSettings();
+                return NeedsPermission;
+            }
+            if (!File.Exists(path))
+                throw new InvalidOperationException("Update file is missing: " + path);
+            using (var activity = CurrentActivity())
+            using (var file = new AndroidJavaObject("java.io.File", path))
+            {
+                string package = activity.Call<string>("getPackageName");
+                AndroidJavaObject intent;
+                if (SdkInt() >= 24)
+                {
+                    using (var provider = new AndroidJavaClass("androidx.core.content.FileProvider"))
+                    using (var uri = provider.CallStatic<AndroidJavaObject>("getUriForFile", activity, package + ".fileprovider", file))
+                    {
+                        intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.INSTALL_PACKAGE");
+                        intent.Call<AndroidJavaObject>("setData", uri).Dispose();
+                        intent.Call<AndroidJavaObject>("addFlags", FlagGrantReadUriPermission).Dispose();
+                    }
+                }
+                else
+                {
+                    file.Call<bool>("setReadable", true, false);
+                    using (var uriClass = new AndroidJavaClass("android.net.Uri"))
+                    using (var uri = uriClass.CallStatic<AndroidJavaObject>("fromFile", file))
+                    {
+                        intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW");
+                        intent.Call<AndroidJavaObject>("setDataAndType", uri, "application/vnd.android.package-archive").Dispose();
+                    }
+                }
+                using (intent)
+                {
+                    intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.NOT_UNKNOWN_SOURCE", true).Dispose();
+                    intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.INSTALLER_PACKAGE_NAME", package).Dispose();
+                    intent.Call<AndroidJavaObject>("addFlags", FlagActivityNewTask).Dispose();
+                    activity.Call("startActivity", intent);
+                }
+            }
+            return Started;
+        }
+    }
+#endif
 
     private void StartPcUpdate()
     {
