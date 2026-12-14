@@ -11,8 +11,10 @@ using UnityEngine.UI;
 // Checks the latest GitHub release when the game starts and offers to update.
 // Android (regular and gamepad edition): downloads the matching APK and opens the
 // system installer; saves are kept because the package name and signature match.
-// Windows: hands over to the PC build assistant, which pulls the new source and
-// rebuilds the game, then starts it again.
+// Windows: downloads the prebuilt game ZIP (UMO_Kor_Windows_Game-<ver>.zip), then a
+// small PowerShell step swaps the program files after the game exits and starts it
+// again. Game data (Data), saves (UserData) and key settings are never touched.
+// Releases without that ZIP fall back to the PC build assistant.
 public class UMOAutoUpdater : MonoBehaviour
 {
 #if (UNITY_ANDROID || UNITY_STANDALONE_WIN) && !UNITY_EDITOR
@@ -20,6 +22,7 @@ public class UMOAutoUpdater : MonoBehaviour
     private const string PadPackage = "com.ccs21.umokor.pad";
     private const float ShowDeadlineSeconds = 90f;
     public const string AssistantPointerFile = "UMO_PC_Build_Assistant.path";
+    public const string WindowsGamePrefix = "UMO_Kor_Windows_Game-";
 
     private enum State { Hidden, Offer, Downloading, Verifying, ReadyToInstall, NeedsPermission, Message }
 
@@ -83,6 +86,9 @@ public class UMOAutoUpdater : MonoBehaviour
 #if UNITY_ANDROID
         bool pad = Application.identifier == PadPackage;
         Regex wanted = new Regex(pad ? "^UMO_Kor_Pad-.+\\.apk$" : "^UMO_Kor-.+\\.apk$", RegexOptions.IgnoreCase);
+#else
+        Regex wanted = new Regex("^" + WindowsGamePrefix + ".+\\.zip$", RegexOptions.IgnoreCase);
+#endif
         // Asset objects list "size" (and "digest" on newer GitHub) before "browser_download_url" with no nested object between.
         foreach (Match asset in Regex.Matches(json, "\"size\"\\s*:\\s*(\\d+)([^{}]*?)\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
         {
@@ -97,7 +103,6 @@ public class UMOAutoUpdater : MonoBehaviour
             apkPath = Path.Combine(UpdateFolder(), name);
             break;
         }
-#endif
         return true;
     }
 
@@ -186,8 +191,16 @@ public class UMOAutoUpdater : MonoBehaviour
                     if (GUI.Button(b1, "지금 업데이트", buttonStyle)) StartCoroutine(Download());
                 }
 #else
-                GUI.Label(text, "새 버전 " + latestTag + "이(가) 나왔습니다. (현재 " + current + ")\n\n[지금 업데이트]를 누르면 게임이 종료되고 PC 빌드 도우미가\n새 소스를 받아 다시 빌드한 뒤 게임을 다시 실행합니다.\n세이브와 게임 데이터는 그대로 유지됩니다.", textStyle);
-                if (GUI.Button(b1, "지금 업데이트", buttonStyle)) StartPcUpdate();
+                if (!string.IsNullOrEmpty(assetUrl))
+                {
+                    GUI.Label(text, "새 버전 " + latestTag + "이(가) 나왔습니다. (현재 " + current + ")\n\n" + Mb(assetSize) + "를 내려받은 뒤 게임이 잠시 종료되고\n새 파일로 바뀐 다음 자동으로 다시 실행됩니다.\n세이브와 게임 데이터는 그대로 유지됩니다.", textStyle);
+                    if (GUI.Button(b1, "지금 업데이트", buttonStyle)) StartCoroutine(Download());
+                }
+                else
+                {
+                    GUI.Label(text, "새 버전 " + latestTag + "이(가) 나왔습니다. (현재 " + current + ")\n\n[지금 업데이트]를 누르면 게임이 종료되고 PC 빌드 도우미가\n새 소스를 받아 다시 빌드한 뒤 게임을 다시 실행합니다.\n세이브와 게임 데이터는 그대로 유지됩니다.", textStyle);
+                    if (GUI.Button(b1, "지금 업데이트", buttonStyle)) StartPcUpdate();
+                }
 #endif
                 if (GUI.Button(b2, "나중에", buttonStyle)) Show(State.Hidden);
                 if (GUI.Button(b3, "이 버전 건너뛰기", buttonStyle)) { PlayerPrefs.SetString(SkipKey, latestTag); PlayerPrefs.Save(); Show(State.Hidden); }
@@ -203,9 +216,13 @@ public class UMOAutoUpdater : MonoBehaviour
                 GUI.Label(text, "내려받은 파일을 확인하는 중입니다...", textStyle);
                 break;
             case State.ReadyToInstall:
+#if UNITY_ANDROID
                 GUI.Label(text, "다운로드가 끝났습니다.\n\n[설치]를 누르고 설치 화면에서 '업데이트'를 눌러 주세요.\n설치가 끝나면 앱을 다시 실행하면 됩니다.", textStyle);
                 if (GUI.Button(b1, "설치", buttonStyle)) Install();
                 if (GUI.Button(b3, "나중에", buttonStyle)) Show(State.Hidden);
+#else
+                GUI.Label(text, "업데이트를 적용하기 위해 게임을 종료합니다.\n잠시 뒤 새 버전이 자동으로 실행됩니다.", textStyle);
+#endif
                 break;
             case State.NeedsPermission:
                 GUI.Label(text, "처음 한 번만 설정이 필요합니다.\n\n열린 설정 화면에서 '이 출처 허용'(알 수 없는 앱 설치)을 켠 뒤\n게임으로 돌아와 [설치]를 눌러 주세요.", textStyle);
@@ -266,7 +283,17 @@ public class UMOAutoUpdater : MonoBehaviour
 
     private static string UpdateFolder()
     {
+#if UNITY_ANDROID
         return Path.Combine(Application.temporaryCachePath, "update");
+#else
+        // Next to the game, so the download and the file swap stay on the game's drive.
+        return Path.Combine(GameRoot(), ".umo-update");
+#endif
+    }
+
+    private static string GameRoot()
+    {
+        return Path.GetDirectoryName(Application.dataPath);
     }
 
     private void CleanupOldDownloads(string keep)
@@ -288,7 +315,18 @@ public class UMOAutoUpdater : MonoBehaviour
 
     private IEnumerator Download()
     {
-        Directory.CreateDirectory(UpdateFolder());
+        try
+        {
+            Directory.CreateDirectory(UpdateFolder());
+            string probe = Path.Combine(UpdateFolder(), ".write-test");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+        }
+        catch (Exception e)
+        {
+            Fail("게임 폴더에 파일을 쓸 수 없어 업데이트할 수 없습니다.\n" + e.Message + "\n\n게임 폴더를 Program Files 밖으로 옮기거나\n릴리스 페이지에서 직접 받아 주세요.");
+            yield break;
+        }
         CleanupOldDownloads(apkPath);
         if (File.Exists(apkPath) && new FileInfo(apkPath).Length == assetSize)
         {
@@ -393,6 +431,8 @@ public class UMOAutoUpdater : MonoBehaviour
         {
             Fail("설치 화면을 열지 못했습니다: " + e.Message + "\n\n내려받은 파일: " + apkPath);
         }
+#else
+        ApplyWindowsUpdate();
 #endif
     }
 
@@ -565,6 +605,123 @@ public class UMOAutoUpdater : MonoBehaviour
             Fail("PC 빌드 도우미를 실행하지 못했습니다: " + e.Message);
         }
     }
+
+#if !UNITY_ANDROID
+    // Swaps the program files after the game has closed. The game cannot replace its own
+    // exe and Data folder while running, so a small PowerShell step waits for this process
+    // to exit, moves the old files aside, moves the new ones in, and starts the game again.
+    // On any error it puts the old files back and starts the old game.
+    private void ApplyWindowsUpdate()
+    {
+        try
+        {
+            string folder = UpdateFolder();
+            string script = Path.Combine(folder, "apply-update.ps1");
+            string log = Path.Combine(folder, "apply-update.log");
+            File.WriteAllText(script, WindowsSwapScript, new System.Text.UTF8Encoding(true));
+            string game = GameRoot();
+            string exe = Path.Combine(game, Path.GetFileNameWithoutExtension(Application.dataPath.Replace("_Data", "")) + ".exe");
+            if (!File.Exists(exe))
+                exe = Path.Combine(game, "UMO_Kor.exe");
+            string arguments = "-NoProfile -ExecutionPolicy Bypass -File " + Quote(script)
+                + " -Zip " + Quote(apkPath)
+                + " -Game " + Quote(game)
+                + " -GamePid " + System.Diagnostics.Process.GetCurrentProcess().Id
+                + " -Exe " + Quote(exe)
+                + " -Log " + Quote(log);
+            var start = new System.Diagnostics.ProcessStartInfo("powershell.exe", arguments)
+            {
+                WorkingDirectory = folder,
+                UseShellExecute = true
+            };
+            System.Diagnostics.Process.Start(start);
+            Application.Quit();
+        }
+        catch (Exception e)
+        {
+            Fail("업데이트를 시작하지 못했습니다: " + e.Message + "\n\n내려받은 파일: " + apkPath + "\n이 ZIP의 내용을 게임 폴더에 덮어써도 됩니다.");
+        }
+    }
+
+    private static string Quote(string value)
+    {
+        return "\"" + value.TrimEnd('\\') + "\"";
+    }
+
+    private const string WindowsSwapScript = @"param([string]$Zip, [string]$Game, [int]$GamePid, [string]$Exe, [string]$Log)
+$ErrorActionPreference = 'Stop'
+$Host.UI.RawUI.WindowTitle = '우타마크로스 업데이트'
+function Note([string]$t) { $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $t; Write-Host $t; Add-Content -LiteralPath $Log -Value $line -Encoding UTF8 }
+function Retry([scriptblock]$Do) {
+    for ($i = 0; $i -lt 30; $i++) { try { & $Do; return } catch { if ($i -eq 29) { throw }; Start-Sleep -Seconds 1 } }
+}
+Write-Host '업데이트 중입니다. 이 창을 닫지 마세요.'
+$stage = Join-Path $Game '.umo-update-stage'
+$backup = Join-Path $Game '.umo-update-backup'
+$moved = New-Object System.Collections.Generic.List[string]
+$added = New-Object System.Collections.Generic.List[string]
+try {
+    Note ('update start: ' + $Zip)
+    try { Wait-Process -Id $GamePid -Timeout 60 -ErrorAction SilentlyContinue } catch { }
+    Get-Process -Name 'UnityCrashHandler64' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Game, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { try { $_.WaitForExit(10000) | Out-Null } catch { } }
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Note 'extracting'
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Zip, $stage)
+    if (-not (Test-Path -LiteralPath (Join-Path $stage 'UMO_Kor.exe')) -or -not (Test-Path -LiteralPath (Join-Path $stage 'UMO_Kor_Data'))) { throw 'ZIP does not contain UMO_Kor.exe and UMO_Kor_Data' }
+    New-Item -ItemType Directory -Path $backup | Out-Null
+    foreach ($item in Get-ChildItem -LiteralPath $stage -Force) {
+        if ($item.Name -ieq 'Data') { continue }
+        $target = Join-Path $Game $item.Name
+        if (Test-Path -LiteralPath $target) {
+            Retry { Move-Item -LiteralPath $target -Destination (Join-Path $backup $item.Name) -Force }
+            $moved.Add($item.Name)
+        } else { $added.Add($item.Name) }
+        Retry { Move-Item -LiteralPath $item.FullName -Destination $target -Force }
+        Note ('replaced ' + $item.Name)
+    }
+    $newData = Join-Path $stage 'Data'
+    if (Test-Path -LiteralPath $newData) {
+        $gameData = Join-Path $Game 'Data'
+        if (-not (Test-Path -LiteralPath $gameData)) { New-Item -ItemType Directory -Path $gameData | Out-Null }
+        $dataBackup = Join-Path $backup 'Data'
+        New-Item -ItemType Directory -Path $dataBackup | Out-Null
+        foreach ($file in Get-ChildItem -LiteralPath $newData -File -Force) {
+            $target = Join-Path $gameData $file.Name
+            if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination (Join-Path $dataBackup $file.Name) -Force }
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+            Note ('updated Data\' + $file.Name)
+        }
+    }
+    Note 'done'
+    try { Remove-Item -LiteralPath $backup -Recurse -Force } catch { }
+    try { Remove-Item -LiteralPath $stage -Recurse -Force } catch { }
+    try { Remove-Item -LiteralPath $Zip -Force } catch { }
+    Start-Process -FilePath (Join-Path $Game 'UMO_Kor.exe') -WorkingDirectory $Game
+}
+catch {
+    $err = $_.Exception.Message
+    try { Note ('failed: ' + $err) } catch { }
+    try {
+        foreach ($name in $added) { $p = Join-Path $Game $name; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+        foreach ($name in $moved) {
+            $p = Join-Path $Game $name
+            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+            Move-Item -LiteralPath (Join-Path $backup $name) -Destination $p -Force
+        }
+        $dataBackup = Join-Path $backup 'Data'
+        if (Test-Path -LiteralPath $dataBackup) { Get-ChildItem -LiteralPath $dataBackup -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path (Join-Path $Game 'Data') $_.Name) -Force } }
+        Note 'rolled back'
+    } catch { try { Note ('rollback failed: ' + $_.Exception.Message) } catch { } }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show('업데이트를 적용하지 못해 이전 버전으로 되돌렸습니다.' + [Environment]::NewLine + [Environment]::NewLine + $err + [Environment]::NewLine + [Environment]::NewLine + '기록: ' + $Log, '우타마크로스 업데이트') | Out-Null
+    } catch { }
+    if (Test-Path -LiteralPath $Exe) { Start-Process -FilePath $Exe -WorkingDirectory $Game }
+}
+";
+#endif
 
     private void Fail(string text)
     {

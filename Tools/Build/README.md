@@ -15,7 +15,8 @@
 - 버전 원본은 `Unity/Assets/Scripts/UMOKoreanVersion.cs`의 `Current` 하나입니다. Android 빌드(`ReleaseVersion`), 릴리스 검사 스크립트, 앱 안 자동 업데이트, PC 빌드 도우미가 모두 이 값을 읽습니다.
 - `Unity/Assets/Editor/UMOKoreanAndroidBuild.cs`의 `ReleaseVersionCode`는 `major*1000000 + minor*10000 + patch*100`으로 올립니다 (예: 1.0.1 → `1000100`). 항상 이전보다 커야 합니다.
 - Git 태그와 GitHub 릴리스 이름은 `v` + `Current` (예: `v1.0.1`)로 하고 **Latest**로 공개합니다. 자동 업데이트는 `releases/latest`의 `tag_name`과 비교합니다.
-- 자동 업데이트가 APK를 찾을 수 있게 릴리스 첨부 파일 이름을 유지합니다: 일반판 `UMO_Kor-<버전>.apk`, 게임패드판 `UMO_Kor_Pad-<버전>.apk`.
+- 자동 업데이트가 파일을 찾을 수 있게 릴리스 첨부 파일 이름을 유지합니다: 일반판 `UMO_Kor-<버전>.apk`, 게임패드판 `UMO_Kor_Pad-<버전>.apk`, PC판 `UMO_Kor_Windows_Game-<버전>.zip`.
+- PC 게임 업데이트 ZIP은 릴리스 빌드(`Build-Windows.ps1`, `-ImageTranslationDevelopment` 없이) 뒤 `.\Tools\Build\Package-WindowsGame.ps1`로 만듭니다. 출력은 `Unity/Build/Release/UMO_Kor_Windows_Game-<버전>.zip`입니다. 프로그램 파일(`UMO_Kor.exe`, `UnityPlayer.dll`, `UnityCrashHandler64.exe`, `WinPixEventRuntime.dll`, `UMO_PC_Settings.exe`, `MonoBleedingEdge`, `UMO_Kor_Data`)과 `Data/Request*.json` 4개만 들어가며, 게임 데이터·`UserData`·`UMO_PC_Settings.ini`·`ImageTranslation`은 넣지 않습니다. 이 ZIP은 업데이트 전용이므로 릴리스 노트에서 처음 설치하는 분은 받지 말라고 안내합니다. Git에 커밋하지 않습니다.
 - `UMOKoreanVersion.GameVersion`(원본 게임 버전 `1.1.17`)은 DLC 호환성 검사와 서버 전송 버전 문자열에 쓰이므로 원본 게임 버전이 바뀔 때만 바꿉니다.
 - 서명 alias: `umo-kor-release`
 
