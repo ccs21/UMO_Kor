@@ -32304,6 +32304,76 @@
       "translatedPngSha256": "0743e215feff0204daccb8960dd8c1db474892e0df1a540e1f08c7a6fcba9f2b",
       "matchStrategy": "reviewed-source-pixels-and-bundle",
       "sourcePixelSha256": "1be910671931707d053e2cd7959f3583443c5d32da3ec2b04c8a129aaa20e318"
+    },
+    {
+      "file": "reviewed_d09e5fe75e32066ed288699c.png",
+      "resourceId": "reviewed_d09e5fe75e32066ed288699c",
+      "textureName": "376_base",
+      "width": 512,
+      "height": 512,
+      "builtIn": false,
+      "bundles": [
+        "ct/ba/hm/376.xab"
+      ],
+      "translatedPngSha256": "2129d7a72c8cc2078c8c0678b07e5a1f5aa0582ebce482b13c0757bd46992eec",
+      "matchStrategy": "reviewed-source-pixels-and-bundle",
+      "sourcePixelSha256": "b0f075df70cd7b273e569062e56310fafda25f8e1dd050158ad0d17a762bfdc4"
+    },
+    {
+      "file": "reviewed_55d5f4bde3923f14c84b24dd.png",
+      "resourceId": "reviewed_55d5f4bde3923f14c84b24dd",
+      "textureName": "381_base",
+      "width": 512,
+      "height": 512,
+      "builtIn": false,
+      "bundles": [
+        "ct/ba/hm/381.xab"
+      ],
+      "translatedPngSha256": "5a8ce2d987b4e89ee2bab0c5cc942cf3d090cff769066d070b069336f6f6a981",
+      "matchStrategy": "reviewed-source-pixels-and-bundle",
+      "sourcePixelSha256": "f4d0443229ad55eb67292fd0b436d3bb2be3dcfeab39f111f7a038595946d5bb"
+    },
+    {
+      "file": "reviewed_fd2981f413b4af038034b193.png",
+      "resourceId": "reviewed_fd2981f413b4af038034b193",
+      "textureName": "383_base",
+      "width": 512,
+      "height": 512,
+      "builtIn": false,
+      "bundles": [
+        "ct/ba/hm/383.xab"
+      ],
+      "translatedPngSha256": "75d7577decd8d398242b7ebfdc1735cded3c9929118b76856ac7742e37984812",
+      "matchStrategy": "reviewed-source-pixels-and-bundle",
+      "sourcePixelSha256": "dcc171127dd77968b7892ad2696e7dc386d17a2f45aab66a4ded34f92324c708"
+    },
+    {
+      "file": "reviewed_09eb983f0618c1f95c500fe6.png",
+      "resourceId": "reviewed_09eb983f0618c1f95c500fe6",
+      "textureName": "406_base",
+      "width": 512,
+      "height": 512,
+      "builtIn": false,
+      "bundles": [
+        "ct/ba/hm/406.xab"
+      ],
+      "translatedPngSha256": "77cff8ad2da828311b1db23c5311ede52f48fd5695c93a9eb07cb2994ce9443c",
+      "matchStrategy": "reviewed-source-pixels-and-bundle",
+      "sourcePixelSha256": "36cccf66f1c24bc7b7f6ed620eb91cea64b5bfd20fd105155e40593ace499ba6"
+    },
+    {
+      "file": "reviewed_640c667e78f0503da5b36b9a.png",
+      "resourceId": "reviewed_640c667e78f0503da5b36b9a",
+      "textureName": "407_base",
+      "width": 256,
+      "height": 256,
+      "builtIn": false,
+      "bundles": [
+        "ct/ba/hm/407.xab"
+      ],
+      "translatedPngSha256": "9d57ea6834f34ecce6f6a923c57c87fe21177c7ef5702622ef7b97a498ba5cea",
+      "matchStrategy": "reviewed-source-pixels-and-bundle",
+      "sourcePixelSha256": "d38fdaa8907042088b1ec0d15203424907daced82f8683f14fcd901021907383"
     }
   ]
 }
