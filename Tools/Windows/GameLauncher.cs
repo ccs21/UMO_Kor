@@ -1147,7 +1147,9 @@ internal static class SelfUpdate
                 {
                     Directory.CreateDirectory(Launcher.LongPath(running));
                     note("update start: " + zip);
-                    try { Process.GetProcessById(pid).WaitForExit(60000); } catch (ArgumentException) { }
+                    // The launcher passes its own id. A finished, reused or inaccessible id just means there is nothing to wait for.
+                    if (pid > 0)
+                        try { using (Process launcherProcess = Process.GetProcessById(pid)) launcherProcess.WaitForExit(60000); } catch (Exception) { }
                     Launcher.DeleteTree(backup);
                     Launcher.DeleteTree(stage);
                     ExtractAll(zip, stage);
