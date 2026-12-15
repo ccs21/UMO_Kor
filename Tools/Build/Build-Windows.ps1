@@ -1,7 +1,10 @@
 param(
     [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\2018.4.36f1\Editor\Unity.exe',
     [string]$Output,
-    [switch]$ImageTranslationDevelopment
+    [switch]$ImageTranslationDevelopment,
+    # Release builds for players: also build the launcher and the bundled texture converter.
+    # (The PC build assistant calls this script without it and keeps its own setup steps.)
+    [switch]$PlayerPackage
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -59,4 +62,9 @@ if (!(Select-String -LiteralPath (Join-Path $logDir 'windows-build.log') -Simple
 Install-OfficialLoginBonus -GameDirectory ([IO.Path]::GetDirectoryName($Output))
 & (Join-Path $repo 'Tools/Build/Install-YamiQrayDlc.ps1') -GameDirectory ([IO.Path]::GetDirectoryName($Output))
 & (Join-Path $repo 'Tools/Windows/Build-PcSettings.ps1') -OutputDirectory ([IO.Path]::GetDirectoryName($Output))
+# Launcher (data check, setup, update) and the bundled texture converter for players.
+if ($PlayerPackage) {
+    & (Join-Path $repo 'Tools/Windows/Build-GameLauncher.ps1') -Game ([IO.Path]::GetDirectoryName($Output))
+    & (Join-Path $repo 'Tools/Windows/Build-TextureConverter.ps1') -OutputDirectory (Join-Path ([IO.Path]::GetDirectoryName($Output)) 'Setup/TextureConverter')
+}
 Write-Output "Build complete: $Output"

@@ -1,12 +1,15 @@
-param(
+﻿param(
     [string]$Game,
     [string]$OutputDirectory,
     [string]$Version
 )
-# Packs the built Windows game into UMO_Kor_Windows_Game-<version>.zip, the file the
-# in-game updater downloads. It holds only the program files; game data (Data contents),
-# saves (UserData), key settings (UMO_PC_Settings.ini) and dev folders stay out, so an
-# update never touches them. Upload the ZIP as a release asset; do not commit it.
+# Packs the built Windows game into UMO_Kor_Windows_Game-<version>.zip: the ready-to-run
+# game players download for a first install, and the file the launcher downloads to
+# update. It holds only program files (game, launcher, texture converter); game data
+# (Data contents, made from the player's own archives), saves (UserData), key settings
+# (UMO_PC_Settings.ini) and dev folders stay out, so an update never touches them.
+# Upload the ZIP as a release asset; do not commit it.
+# Build first: Build-Windows.ps1 (game + launcher + converter).
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 if (!$Game) { $Game = Join-Path $repo 'Unity/Build/Windows/UMO_Kor' }
@@ -18,12 +21,14 @@ if (!$Version) {
     $Version = $match.Groups[1].Value
 }
 $Game = [IO.Path]::GetFullPath($Game)
-foreach ($required in @('UMO_Kor.exe', 'UMO_Kor_Data', 'UnityPlayer.dll', 'MonoBleedingEdge')) {
+foreach ($required in @('UMO_Kor.exe', 'UMO_Kor_Data', 'UnityPlayer.dll', 'MonoBleedingEdge', 'UMO_Kor_Launcher.exe',
+                         'Setup/TextureConverter/UMO_TextureConverter.exe', 'Setup/apply-update.ps1')) {
     if (!(Test-Path -LiteralPath (Join-Path $Game $required))) { throw "Not a built game folder (missing $required): $Game" }
 }
 # Top-level program files and folders. Everything else in the game folder is user-owned.
-$include = @('UMO_Kor.exe', 'UnityPlayer.dll', 'UnityCrashHandler64.exe', 'WinPixEventRuntime.dll',
-             'UMO_PC_Settings.exe', 'MonoBleedingEdge', 'UMO_Kor_Data')
+$include = @('UMO_Kor_Launcher.exe', 'UMO_Kor_Launcher.exe.config', '읽어주세요.txt',
+             'UMO_Kor.exe', 'UnityPlayer.dll', 'UnityCrashHandler64.exe', 'WinPixEventRuntime.dll',
+             'UMO_PC_Settings.exe', 'MonoBleedingEdge', 'UMO_Kor_Data', 'Setup')
 # Only the request manifests inside Data are program files; the downloaded game data is not.
 $dataFiles = @('RequestGetDB.json', 'RequestGetFiles.json', 'RequestMaster.json', 'RequestPlayerAccount.json')
 

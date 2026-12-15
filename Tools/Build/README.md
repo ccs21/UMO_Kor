@@ -16,7 +16,12 @@
 - `Unity/Assets/Editor/UMOKoreanAndroidBuild.cs`의 `ReleaseVersionCode`는 `major*1000000 + minor*10000 + patch*100`으로 올립니다 (예: 1.0.1 → `1000100`). 항상 이전보다 커야 합니다.
 - Git 태그와 GitHub 릴리스 이름은 `v` + `Current` (예: `v1.0.1`)로 하고 **Latest**로 공개합니다. 자동 업데이트는 `releases/latest`의 `tag_name`과 비교합니다.
 - 자동 업데이트가 파일을 찾을 수 있게 릴리스 첨부 파일 이름을 유지합니다: 일반판 `UMO_Kor-<버전>.apk`, 게임패드판 `UMO_Kor_Pad-<버전>.apk`, PC판 `UMO_Kor_Windows_Game-<버전>.zip`.
-- PC 게임 업데이트 ZIP은 릴리스 빌드(`Build-Windows.ps1`, `-ImageTranslationDevelopment` 없이) 뒤 `.\Tools\Build\Package-WindowsGame.ps1`로 만듭니다. 출력은 `Unity/Build/Release/UMO_Kor_Windows_Game-<버전>.zip`입니다. 프로그램 파일(`UMO_Kor.exe`, `UnityPlayer.dll`, `UnityCrashHandler64.exe`, `WinPixEventRuntime.dll`, `UMO_PC_Settings.exe`, `MonoBleedingEdge`, `UMO_Kor_Data`)과 `Data/Request*.json` 4개만 들어가며, 게임 데이터·`UserData`·`UMO_PC_Settings.ini`·`ImageTranslation`은 넣지 않습니다. 이 ZIP은 업데이트 전용이므로 릴리스 노트에서 처음 설치하는 분은 받지 말라고 안내합니다. Git에 커밋하지 않습니다.
+- PC판 배포 파일은 `UMO_Kor_Windows_Game-<버전>.zip` 하나입니다(1.0.4부터). 처음 설치용 완성 게임이자 런처가 받는 업데이트 파일입니다. 빌드 도우미 ZIP은 더 배포하지 않습니다.
+  1. `.\Tools\Build\Build-Windows.ps1 -PlayerPackage`: Unity 릴리스 빌드에 런처(`UMO_Kor_Launcher.exe`, `Build-GameLauncher.ps1`)와 텍스처 변환기(`Setup/TextureConverter`, `Build-TextureConverter.ps1`, Python 3.12 필요, `BuildTools/texture-converter`에 전용 환경)를 함께 만듭니다.
+  2. `.\Tools\Build\Package-WindowsGame.ps1`: `Unity/Build/Release/UMO_Kor_Windows_Game-<버전>.zip`을 만듭니다. 프로그램 파일(게임, 런처, `Setup`, `UMO_PC_Settings.exe`, `읽어주세요.txt`)과 `Data/Request*.json` 4개만 들어가며, 게임 데이터·`UserData`·`Archive`·`UMO_PC_Settings.ini`·`ImageTranslation`은 넣지 않습니다. Git에 커밋하지 않습니다.
+  3. 압축을 푼 새 폴더에서 런처를 실행해 `Archive` 안내 화면이 뜨는지 확인합니다.
+- 런처의 `ConverterFormat`과 `prepare_texture_cache.py`의 `CACHE_FORMAT`은 같아야 합니다(`Build-GameLauncher.ps1`이 검사). 이 값을 바꾸면 모든 사용자가 다음 실행 때 텍스처를 다시 변환합니다.
+- 업데이트 교체 스크립트는 `Tools/Windows/apply-update.ps1`이 원본이고, 런처 없는 빌드용으로 `UMOAutoUpdater.cs`에 주석 줄을 뺀 같은 내용이 들어 있습니다. 한쪽을 고치면 다른 쪽도 맞춥니다.
 - `UMOKoreanVersion.GameVersion`(원본 게임 버전 `1.1.17`)은 DLC 호환성 검사와 서버 전송 버전 문자열에 쓰이므로 원본 게임 버전이 바뀔 때만 바꿉니다.
 - 서명 alias: `umo-kor-release`
 

@@ -1,15 +1,55 @@
-"""Build verified PC-only texture bundles without modifying original game data."""
+"""Build verified PC-only texture bundles without modifying original game data.
+
+Android ETC/EAC/ASTC textures are re-encoded to formats Windows GPUs read directly:
+DXT1 (BC1) for opaque textures and BC7 for textures with alpha. Both are block
+compressed like the originals, so the cache stays close to the original data size.
+The original texture data stream (.resS) is dropped from the rebuilt bundle once
+nothing references it any more.
+"""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
+import multiprocessing
+import os
 import re
+import sys
 from pathlib import Path
 
 import UnityPy
 from inspect_bundle import decrypt_bundle
 
-CACHE_FORMAT = "unitypy-rgba32-lz4-v1"
+# Bumping this reconverts every cached bundle (old RGBA32 caches were ~4x larger).
+CACHE_FORMAT = "unitypy-bc1-bc7-lz4-v2"
+TEXTURE_RGBA32 = 4
+TEXTURE_DXT1 = 10
+TEXTURE_BC7 = 25
+
+
+def long_path(path):
+    """Windows paths over 260 characters need the extended-length prefix."""
+    text = os.path.abspath(str(path))
+    if os.name != "nt" or text.startswith("\\\\?\\"):
+        return Path(text)
+    if text.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + text[2:])
+    return Path("\\\\?\\" + text)
+
+
+def plain_path(path):
+    text = str(path)
+    if text.startswith("\\\\?\\UNC\\"):
+        return Path("\\\\" + text[8:])
+    if text.startswith("\\\\?\\"):
+        return Path(text[4:])
+    return Path(text)
+
+
+def pc_texture_format(image):
+    width, height = image.size
+    if width % 4 or height % 4:
+        return TEXTURE_RGBA32
+    return TEXTURE_DXT1 if image.getextrema()[3][0] == 255 else TEXTURE_BC7
 
 
 def file_sha256(path):
@@ -108,55 +148,56 @@ def prepare(path, data_root, master, master_sha=None, previous_status=None, prev
             "result": "not-needed",
         })
         return {"file": relative.as_posix(), "status": "cached"}
-    if output.exists() and legacy_stamp.exists():
-        legacy_digest = legacy_stamp.read_text().strip()
-        legacy_is_valid = re.fullmatch(r"[0-9a-fA-F]{64}", legacy_digest) is not None
-        legacy_is_current = legacy_stamp.stat().st_mtime_ns >= max(source_stat.st_mtime_ns, master_mtime_ns)
-        if legacy_is_valid and legacy_is_current:
-            output_stat = output.stat()
-            write_cache(cache_path, {
-                "format": CACHE_FORMAT,
-                "source_sha256": source_sha,
-                "source_bytes": source_stat.st_size,
-                "source_mtime_ns": source_stat.st_mtime_ns,
-                "master_sha256": master_sha,
-                "result": "converted",
-                "output_bytes": output_stat.st_size,
-                "output_mtime_ns": output_stat.st_mtime_ns,
-                "output_sha256": file_sha256(output),
-            })
-            return {"file": relative.as_posix(), "status": "cached"}
     original = decrypt_bundle(path, master)
     legacy_digest = hashlib.sha256(original).hexdigest()
-    if output.exists() and legacy_stamp.exists() and legacy_stamp.read_text().strip() == legacy_digest:
-        write_cache(cache_path, {
-            "format": CACHE_FORMAT,
-            "source_sha256": source_sha,
-            "source_bytes": source_stat.st_size,
-            "source_mtime_ns": source_stat.st_mtime_ns,
-            "master_sha256": master_sha,
-            "result": "converted",
-            "output_bytes": output.stat().st_size,
-            "output_mtime_ns": output.stat().st_mtime_ns,
-            "output_sha256": file_sha256(output),
-        })
-        return {"file": relative.as_posix(), "status": "cached"}
     env = UnityPy.load(original)
     changed = {}
+    inlined = {}
     untouched = {}
+    converted_streams = set()
+    kept_streams = set()
+    textures = []
     for asset in env.assets:
         for obj in asset.objects.values():
             key = (asset.name, obj.path_id)
             if obj.type.name == "Texture2D":
                 texture = obj.read()
+                stream = texture.m_StreamData.path.rsplit("/", 1)[-1] if texture.m_StreamData and texture.m_StreamData.path else ""
+                textures.append((key, obj, texture, stream))
                 # Android ETC/EAC/PVRTC/ASTC formats. Common desktop formats stay intact.
                 if texture.m_TextureFormat >= 30:
                     decoded = texture.image.convert("RGBA")
-                    changed[key] = (texture.m_Name, decoded.size, hashlib.sha256(decoded.tobytes()).hexdigest())
-                    texture.set_image(decoded, target_format=4, mipmap_count=max(1, texture.m_MipCount or 1))
+                    target = pc_texture_format(decoded)
+                    changed[key] = (texture.m_Name, decoded.size, target)
+                    texture.set_image(decoded, target_format=target, mipmap_count=max(1, texture.m_MipCount or 1))
                     texture.save()
+                    if stream:
+                        converted_streams.add(stream)
                     continue
+                if stream:
+                    kept_streams.add(stream)
             untouched[key] = hashlib.sha256(obj.get_raw_data()).hexdigest()
+    # The converted textures now carry their pixels inline. Desktop-format textures that
+    # share the old .resS stream are inlined unchanged, so the stream (the original
+    # mobile pixels) can be dropped instead of being shipped a second time.
+    for key, obj, texture, stream in textures:
+        if key in changed or not stream or stream not in converted_streams:
+            continue
+        data = texture.get_image_data()
+        texture.image_data = data
+        texture.m_CompleteImageSize = len(data)
+        texture.m_StreamData.path = ""
+        texture.m_StreamData.offset = 0
+        texture.m_StreamData.size = 0
+        texture.save()
+        inlined[key] = hashlib.sha256(data).hexdigest()
+        untouched.pop(key, None)
+    if changed:
+        others = [obj.get_raw_data() for asset in env.assets for obj in asset.objects.values()
+                  if (asset.name, obj.path_id) not in changed and (asset.name, obj.path_id) not in inlined]
+        for name in list(env.file.files):
+            if name in converted_streams and not any(name.encode("utf-8") in raw for raw in others):
+                del env.file.files[name]
     # DLC bone/animation bundles can use LZMA even without mobile textures.
     # Repack these too: the PC runtime converter accepts uncompressed/LZ4 blocks.
     if not changed and relative.parts[0] != "dlc":
@@ -181,14 +222,17 @@ def prepare(path, data_root, master, master_sha=None, previous_status=None, prev
             key = (asset.name, obj.path_id)
             seen.add(key)
             if key in changed:
-                name, size, pixel_hash = changed[key]
+                name, size, target = changed[key]
                 texture = obj.read()
-                assert texture.m_TextureFormat == 4
-                decoded = texture.image.convert("RGBA")
-                assert decoded.size == size and hashlib.sha256(decoded.tobytes()).hexdigest() == pixel_hash, name
+                assert texture.m_TextureFormat == target, name
+                assert (texture.m_Width, texture.m_Height) == size, name
+                assert texture.image.size == size, name
+            elif key in inlined:
+                texture = obj.read()
+                assert hashlib.sha256(texture.get_image_data()).hexdigest() == inlined[key], key
             else:
                 assert hashlib.sha256(obj.get_raw_data()).hexdigest() == untouched[key], key
-    assert seen == set(changed) | set(untouched)
+    assert seen == set(changed) | set(inlined) | set(untouched)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
     temporary.write_bytes(rebuilt)
@@ -230,9 +274,11 @@ def main():
                         help="Recursively include all .xab bundles in this directory")
     parser.add_argument("files", type=Path, nargs="*")
     args = parser.parse_args()
-    paths = set(p.resolve() for p in args.files)
+    args.data_root = long_path(args.data_root)
+    args.master = long_path(args.master)
+    paths = set(long_path(p).resolve() for p in args.files)
     for directory in args.directory:
-        resolved = directory.resolve()
+        resolved = long_path(directory).resolve()
         resolved.relative_to((args.data_root / "android").resolve())
         if not resolved.is_dir():
             parser.error(f"Not a bundle directory: {directory}")
@@ -244,7 +290,7 @@ def main():
             paths.update(p.resolve() for p in dlc_root.rglob("*.xab"))
     for log in args.runtime_log:
         for match in re.finditer(r"\[UMO PC bundle\] (.+?\.xab) CABs=", log.read_text(encoding="utf-8-sig", errors="replace")):
-            paths.add(Path(match.group(1)).resolve())
+            paths.add(long_path(match.group(1)).resolve())
     report = []
     failures = 0
     output = args.data_root / "WindowsCache"
@@ -284,4 +330,11 @@ def main():
 
 
 if __name__ == "__main__":
+    # Needed when this runs as a frozen executable (launcher's texture converter).
+    multiprocessing.freeze_support()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     main()
