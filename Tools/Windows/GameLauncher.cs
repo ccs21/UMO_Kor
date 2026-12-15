@@ -92,9 +92,11 @@ internal sealed class Launcher
             return 1;
         }
         try { Directory.CreateDirectory(LongPath(ArchiveFolder)); } catch { }
-        bool skipUpdate = args.Any(a => string.Equals(a, "--no-update", StringComparison.OrdinalIgnoreCase));
+        bool skipUpdate = HasArgument("--no-update");
 
         SetupNeeds needs = Inspect();
+        if (HasArgument("--setup-only"))
+            return RunSetupWithoutWindow(needs);
         if (needs.Any)
         {
             Log("Setup needed: " + needs);
@@ -108,6 +110,48 @@ internal sealed class Launcher
         if (!skipUpdate && Updater.OfferUpdate(this))
             return 0; // the update step restarts the launcher when it is done
         return StartGame();
+    }
+
+    private bool HasArgument(string name)
+    {
+        return args.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // For testing and troubleshooting: do the setup steps without any window and exit.
+    // Exit code 0 = ready, 2 = archives missing, 1 = failed. Progress goes to the log.
+    private int RunSetupWithoutWindow(SetupNeeds needs)
+    {
+        Log("Setup-only run: " + (needs.Any ? needs.Reason : "nothing to do"));
+        if (!needs.Any)
+            return 0;
+        if (needs.ArchivesMissing)
+            return 2;
+        try
+        {
+            RunSetup(needs, new LogProgress(this), CancellationToken.None);
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Log("Setup failed: " + e);
+            return 1;
+        }
+    }
+
+    private sealed class LogProgress : IProgressSink
+    {
+        private readonly Launcher launcher;
+        private string last = "";
+        private int lastPermille = -100;
+        public LogProgress(Launcher launcher) { this.launcher = launcher; }
+        public void Report(string step, string detail, int permille)
+        {
+            if (step == last && permille >= 0 && permille - lastPermille < 50)
+                return;
+            last = step;
+            lastPermille = permille;
+            launcher.Log(step + ": " + detail);
+        }
     }
 
     private int StartGame()
