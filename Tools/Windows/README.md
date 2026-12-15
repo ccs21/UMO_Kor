@@ -126,8 +126,12 @@ PC 빌드는 Unity 기본 `LocalLow/.../output_log.txt`를 만들지 않습니�
 ## PC 텍스처 캐시 준비
 
 Android ETC 계열 텍스처가 Windows 플레이어에서 지원되지 않는 것을 런타임에서
-확인했다. `prepare_texture_cache.py`는 원본을 복호화하여 PC용 RGBA32 텍스처로
-변환한 별도 번들을 `Data/WindowsCache/android`에 만든다. 원본 `Data/android`와
+확인했다. `prepare_texture_cache.py`는 원본을 복호화하여 PC용 텍스처(불투명은 DXT1,
+투명은 BC7, 4의 배수가 아닌 크기만 RGBA32)로 변환한 별도 번들을
+`Data/WindowsCache/android`에 만든다. 원래 모바일 텍스처 스트림(.resS)은 더
+쓰는 곳이 없으면 번들에서 뺀다. 배포판은 이 스크립트를 PyInstaller로 묶은
+`Setup/TextureConverter/UMO_TextureConverter.exe`를 런처가 실행한다
+(`Build-TextureConverter.ps1`). 원본 `Data/android`와
 ZIP, 세이브에는 쓰지 않는다. 개발용 Python에 UnityPy와 이미지 디코더가 필요하다.
 
 ```powershell

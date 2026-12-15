@@ -7,7 +7,7 @@
 - 첫 베타: `1.1.16-ko-beta.1`, versionCode `10001`
 - 마지막 베타: `1.1.17-ko-beta.16`, versionCode `10016`
 - 정식판부터: `1.0.0`, versionCode `1000000`, Git 태그 `v1.0.0` (자동 업데이트가 처음 들어간 버전)
-- 현재: `1.0.3`, versionCode `1000300`, Git 태그 `v1.0.3`
+- 현재: `1.0.4`, versionCode `1000400`, Git 태그 `v1.0.4`
 - 게임패드판: `com.ccs21.umokor.pad`, 표시 이름 `우타마크로스 (게임패드지원)`
 
 ## 버전 올리는 방법 (1.0.0부터)
@@ -15,7 +15,13 @@
 - 버전 원본은 `Unity/Assets/Scripts/UMOKoreanVersion.cs`의 `Current` 하나입니다. Android 빌드(`ReleaseVersion`), 릴리스 검사 스크립트, 앱 안 자동 업데이트, PC 빌드 도우미가 모두 이 값을 읽습니다.
 - `Unity/Assets/Editor/UMOKoreanAndroidBuild.cs`의 `ReleaseVersionCode`는 `major*1000000 + minor*10000 + patch*100`으로 올립니다 (예: 1.0.1 → `1000100`). 항상 이전보다 커야 합니다.
 - Git 태그와 GitHub 릴리스 이름은 `v` + `Current` (예: `v1.0.1`)로 하고 **Latest**로 공개합니다. 자동 업데이트는 `releases/latest`의 `tag_name`과 비교합니다.
-- 자동 업데이트가 APK를 찾을 수 있게 릴리스 첨부 파일 이름을 유지합니다: 일반판 `UMO_Kor-<버전>.apk`, 게임패드판 `UMO_Kor_Pad-<버전>.apk`.
+- 자동 업데이트가 파일을 찾을 수 있게 릴리스 첨부 파일 이름을 유지합니다: 일반판 `UMO_Kor-<버전>.apk`, 게임패드판 `UMO_Kor_Pad-<버전>.apk`, PC판 `UMO_Kor_Windows_Game-<버전>.zip`.
+- PC판 배포 파일은 `UMO_Kor_Windows_Game-<버전>.zip` 하나입니다(1.0.4부터). 처음 설치용 완성 게임이자 런처가 받는 업데이트 파일입니다. 빌드 도우미 ZIP은 더 배포하지 않습니다.
+  1. `.\Tools\Build\Build-Windows.ps1 -PlayerPackage`: Unity 릴리스 빌드에 런처(`UMO_Kor_Launcher.exe`, `Build-GameLauncher.ps1`)와 텍스처 변환기(`Setup/TextureConverter`, `Build-TextureConverter.ps1`, Python 3.12 필요, `BuildTools/texture-converter`에 전용 환경)를 함께 만듭니다.
+  2. `.\Tools\Build\Package-WindowsGame.ps1`: `Unity/Build/Release/UMO_Kor_Windows_Game-<버전>.zip`을 만듭니다. 프로그램 파일(게임, 런처, `Setup`, `UMO_PC_Settings.exe`, `읽어주세요.txt`)과 `Data/Request*.json` 4개만 들어가며, 게임 데이터·`UserData`·`Archive`·`UMO_PC_Settings.ini`·`ImageTranslation`은 넣지 않습니다. Git에 커밋하지 않습니다.
+  3. 압축을 푼 새 폴더에서 런처를 실행해 `Archive` 안내 화면이 뜨는지 확인합니다.
+- 런처의 `ConverterFormat`과 `prepare_texture_cache.py`의 `CACHE_FORMAT`은 같아야 합니다(`Build-GameLauncher.ps1`이 검사). 이 값을 바꾸면 모든 사용자가 다음 실행 때 텍스처를 다시 변환합니다.
+- 런처는 업데이트할 때 자기 복사본(`.umo-update\\UMO_Kor_Updater.exe`)으로 파일을 바꿉니다(PowerShell 없음). `Tools/Windows/apply-update.ps1`은 런처가 없는 빌드(빌드 도우미로 만든 게임)의 게임 안 업데이트용이며, `UMOAutoUpdater.cs`에 주석 줄을 뺀 같은 내용이 들어 있습니다. 둘 다 `Archive`, `Data`(요청 목록 4개 제외), `UserData`, 키 설정을 건드리지 않아야 합니다.
 - `UMOKoreanVersion.GameVersion`(원본 게임 버전 `1.1.17`)은 DLC 호환성 검사와 서버 전송 버전 문자열에 쓰이므로 원본 게임 버전이 바뀔 때만 바꿉니다.
 - 서명 alias: `umo-kor-release`
 
