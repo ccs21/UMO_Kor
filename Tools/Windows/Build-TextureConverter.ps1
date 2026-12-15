@@ -15,16 +15,24 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 if (!(Test-Path -LiteralPath $venvPython)) {
     if ($Python) { & $Python -m venv $venv }
-    elseif (Get-Command py.exe -ErrorAction SilentlyContinue) { & py.exe -3.12 -m venv $venv }
+    elseif (Get-Command py.exe -ErrorAction SilentlyContinue) {
+        # Newest installed of 3.12 / 3.11 / 3.10 (the pinned packages support these).
+        foreach ($version in @('3.12', '3.11', '3.10')) {
+            & py.exe -$version -c 'import sys' 2>$null
+            if ($LASTEXITCODE -eq 0) { & py.exe -$version -m venv $venv; break }
+        }
+    }
     else { & python.exe -m venv $venv }
-    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $venvPython)) { throw 'Could not create the converter Python environment (Python 3.12 needed).' }
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $venvPython)) { throw 'Could not create the converter Python environment (Python 3.10-3.12 needed).' }
 }
 & $venvPython -m pip install --disable-pip-version-check -r (Join-Path $PSScriptRoot 'requirements-converter.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Installing converter packages failed.' }
 
 $dist = Join-Path $work 'dist'
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
-$arguments = @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--console',
+# --contents-directory . keeps DLL paths short: Windows cannot load a DLL from a path over
+# 260 characters, even with long paths enabled. onedir never unpacks to %TEMP%.
+$arguments = @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--console', '--contents-directory', '.',
     '--name', 'UMO_TextureConverter',
     '--distpath', $dist, '--workpath', (Join-Path $work 'build'), '--specpath', $work,
     '--paths', $PSScriptRoot,

@@ -5,6 +5,10 @@
 // 3. Checks GitHub for a newer release and offers to update.
 // 4. Starts the game.
 // When nothing needs doing, no window is shown.
+// Files it writes, all inside the game folder: UMO_Kor_Launcher.log, Archive\ (created
+// empty), Data\ (placed game data and texture cache), .umo-update\ (downloads, update
+// log; cleaned after an update) and .umo-temp\ (converter temp files, removed after use).
+// Nothing is written to AppData or %TEMP%.
 // Compile with Build-GameLauncher.ps1 (C# 5, .NET Framework 4.7.2).
 using System;
 using System.Collections.Generic;
@@ -28,6 +32,9 @@ internal static class LauncherProgram
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        // A copy of the launcher in .umo-update swaps the game files (see SelfUpdate).
+        if (args.Length > 0 && string.Equals(args[0], SelfUpdate.Argument, StringComparison.OrdinalIgnoreCase))
+            return SelfUpdate.Run(args);
         string root = Path.GetDirectoryName(Path.GetFullPath(Application.ExecutablePath));
         bool created;
         using (var mutex = new Mutex(true, "UMO_Kor_Launcher_" + Launcher.Sha256Text(root.ToLowerInvariant()).Substring(0, 16), out created))
@@ -62,8 +69,9 @@ internal sealed class Launcher
     private const string OfficialLoginBonusSha256 = "2888712f6b1774542fa4a1c2d6af425ae3616c6ba2a947f81ed5a48428fba4cc";
     private static readonly string[] ManifestNames = { "RequestGetDB.json", "RequestGetFiles.json", "RequestMaster.json", "RequestPlayerAccount.json" };
     private static readonly string[] YamiMembers = { "freyja", "mikumo", "kaname", "makina", "reina" };
-    // A game folder path longer than this risks file paths over 260 characters inside the game.
-    private const int SafeRootLength = 150;
+    // The game (Unity 2018) and the converter's Python DLLs cannot use paths over 260
+    // characters. Game data paths add up to about 95 characters to the game folder path.
+    public const int MaxRootLength = 160;
 
     private readonly string root;
     private readonly string[] args;
@@ -83,6 +91,7 @@ internal sealed class Launcher
     private string InstallStateFile { get { return Path.Combine(DataRoot, ".umo-install.txt"); } }
     private string CacheStateFile { get { return Path.Combine(DataRoot, "WindowsCache", ".umo-cache.txt"); } }
     public string LogFile { get { return Path.Combine(root, "UMO_Kor_Launcher.log"); } }
+    private string TempFolder { get { return Path.Combine(root, ".umo-temp"); } }
 
     public int Run()
     {
@@ -92,7 +101,19 @@ internal sealed class Launcher
             return 1;
         }
         try { Directory.CreateDirectory(LongPath(ArchiveFolder)); } catch { }
+        CleanLeftovers();
         bool skipUpdate = HasArgument("--no-update");
+        if (root.Length > MaxRootLength)
+        {
+            Log("Game folder path too long: " + root.Length + " characters");
+            if (HasArgument("--setup-only"))
+                return 3;
+            MessageBox.Show(string.Format("게임 폴더 경로가 너무 깁니다 ({0}자).\r\n\r\n" +
+                "Windows와 게임 엔진이 260자가 넘는 파일 경로를 읽지 못해서, 게임 폴더 경로는 {1}자 이하여야 합니다.\r\n" +
+                "게임 폴더를 짧은 경로(예: D:\\Games\\UMO_Kor)로 옮긴 뒤 다시 실행해 주세요. 한글 이름은 괜찮습니다.\r\n\r\n현재 위치: {2}",
+                root.Length, MaxRootLength, root), Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 1;
+        }
 
         SetupNeeds needs = Inspect();
         if (HasArgument("--setup-only"))
@@ -110,6 +131,25 @@ internal sealed class Launcher
         if (!skipUpdate && Updater.OfferUpdate(this))
             return 0; // the update step restarts the launcher when it is done
         return StartGame();
+    }
+
+    // Removes what an interrupted run or a finished update left behind.
+    private void CleanLeftovers()
+    {
+        try { DeleteTree(TempFolder); } catch (Exception e) { Log("Temp cleanup failed: " + e.Message); }
+        try
+        {
+            foreach (string name in new[] { SelfUpdate.CopyName, SelfUpdate.CopyName + ".config" })
+            {
+                string file = LongPath(Path.Combine(UpdateFolder, name));
+                if (File.Exists(file))
+                    File.Delete(file);
+            }
+            foreach (string folder in new[] { ".umo-update-stage", ".umo-update-backup" })
+                if (!Directory.Exists(LongPath(Path.Combine(root, ".umo-update-running"))))
+                    DeleteTree(Path.Combine(root, folder));
+        }
+        catch (Exception e) { Log("Update cleanup skipped: " + e.Message); }
     }
 
     private bool HasArgument(string name)
@@ -266,8 +306,6 @@ internal sealed class Launcher
 
     public void RunSetup(SetupNeeds needs, IProgressSink ui, CancellationToken cancel)
     {
-        if (root.Length > SafeRootLength)
-            Log("Warning: long game folder path (" + root.Length + " characters)");
         if (needs.Extract)
         {
             CheckFreeSpace(needs, ui);
@@ -426,12 +464,23 @@ internal sealed class Launcher
         };
         start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
         start.EnvironmentVariables["PYTHONUTF8"] = "1";
+        // Keep any temporary files of the converter inside the game folder, not %TEMP%.
+        Directory.CreateDirectory(LongPath(TempFolder));
+        start.EnvironmentVariables["TEMP"] = TempFolder;
+        start.EnvironmentVariables["TMP"] = TempFolder;
         var errors = new List<string>();
+        var stderr = new List<string>();
+        bool started = false;
         var progress = new Regex("^(\\d+)/(\\d+) ");
         using (Process process = Process.Start(start))
         using (cancel.Register(() => { try { if (!process.HasExited) KillTree(process.Id); } catch { } }))
         {
-            process.ErrorDataReceived += (s, e) => { if (e.Data != null) Log("converter: " + e.Data); };
+            process.ErrorDataReceived += (s, e) =>
+            {
+                if (e.Data == null) return;
+                Log("converter: " + e.Data);
+                lock (stderr) { stderr.Add(e.Data); if (stderr.Count > 20) stderr.RemoveAt(0); }
+            };
             process.BeginErrorReadLine();
             string line;
             while ((line = process.StandardOutput.ReadLine()) != null)
@@ -439,6 +488,7 @@ internal sealed class Launcher
                 Match m = progress.Match(line);
                 if (m.Success)
                 {
+                    started = true;
                     int index = int.Parse(m.Groups[1].Value), total = Math.Max(1, int.Parse(m.Groups[2].Value));
                     ui.Report("4/4 PC용 텍스처 변환", string.Format("{0:N0} / {1:N0}개 파일 (처음에는 오래 걸립니다)", index, total), (int)(index * 1000L / total));
                     if (line.IndexOf("\"status\": \"error\"", StringComparison.Ordinal) >= 0)
@@ -452,6 +502,13 @@ internal sealed class Launcher
             }
             process.WaitForExit();
             cancel.ThrowIfCancellationRequested();
+            try { DeleteTree(TempFolder); } catch { }
+            if (process.ExitCode != 0 && !started)
+            {
+                string tail;
+                lock (stderr) tail = string.Join("\r\n", stderr.Skip(Math.Max(0, stderr.Count - 3)));
+                throw new InvalidOperationException("텍스처 변환기가 실행되지 못했습니다 (종료 코드 " + process.ExitCode + ").\r\n" + tail);
+            }
             if (process.ExitCode != 0)
                 throw new ConversionException(errors.Count, errors.Take(3).ToArray());
         }
@@ -1002,16 +1059,7 @@ internal sealed class UpdateForm : Form
     {
         try
         {
-            string script = Path.Combine(Folder, "apply-update.ps1");
-            string source = Path.Combine(launcher.Root, "Setup", "apply-update.ps1");
-            File.Copy(Launcher.LongPath(source), Launcher.LongPath(script), true);
-            string arguments = "-NoProfile -ExecutionPolicy Bypass -File " + Launcher.Quote(script) +
-                " -Zip " + Launcher.Quote(zip) +
-                " -Game " + Launcher.Quote(launcher.Root) +
-                " -GamePid " + Process.GetCurrentProcess().Id +
-                " -Exe " + Launcher.Quote(Application.ExecutablePath) +
-                " -Log " + Launcher.Quote(Path.Combine(Folder, "apply-update.log"));
-            Process.Start(new ProcessStartInfo("powershell.exe", arguments) { WorkingDirectory = Folder, UseShellExecute = true });
+            SelfUpdate.Start(launcher, zip);
             launcher.Log("Applying update " + tag);
             Choice = Result.Started;
             Close();
@@ -1034,5 +1082,202 @@ internal sealed class UpdateForm : Form
         update.Enabled = true;
         update.Text = "다시 시도";
         skip.Enabled = true;
+    }
+}
+
+// ---------- Update swap ----------
+// The launcher cannot replace its own exe while running, so it copies itself to
+// .umo-update\UMO_Kor_Updater.exe and runs that copy. The copy waits for the launcher to
+// exit, extracts the update, replaces only the items the update contains (never Data
+// contents, Archive, UserData or settings; the four Data request manifests are copied),
+// restores everything on any error, then starts the new launcher.
+internal static class SelfUpdate
+{
+    public const string Argument = "--apply-update";
+    public const string CopyName = "UMO_Kor_Updater.exe";
+    private static readonly string[] Protected = { "Data", "Archive", "UserData", "ImageTranslation", "UMO_PC_Settings.ini", "UMO_PC_Settings.ini.bak", "UMO_Kor_Launcher.log" };
+
+    public static void Start(Launcher launcher, string zip)
+    {
+        string folder = Path.Combine(launcher.Root, ".umo-update");
+        string copy = Path.Combine(folder, CopyName);
+        File.Copy(Launcher.LongPath(Application.ExecutablePath), Launcher.LongPath(copy), true);
+        string config = Application.ExecutablePath + ".config";
+        if (File.Exists(Launcher.LongPath(config)))
+            File.Copy(Launcher.LongPath(config), Launcher.LongPath(copy + ".config"), true);
+        string arguments = Argument + " " + Launcher.Quote(launcher.Root) + " " + Launcher.Quote(zip) + " " + Process.GetCurrentProcess().Id;
+        Process.Start(new ProcessStartInfo(copy, arguments) { WorkingDirectory = folder, UseShellExecute = false });
+    }
+
+    public static int Run(string[] args)
+    {
+        string game = Path.GetFullPath(args[1]);
+        string zip = args[2];
+        int pid = int.Parse(args[3]);
+        string folder = Path.Combine(game, ".umo-update");
+        string log = Path.Combine(folder, "apply-update.log");
+        string stage = Path.Combine(game, ".umo-update-stage");
+        string backup = Path.Combine(game, ".umo-update-backup");
+        string running = Path.Combine(game, ".umo-update-running");
+        var moved = new List<string>();
+        var added = new List<string>();
+        var dataBackedUp = new List<string>();
+        Action<string> note = text =>
+        {
+            try { File.AppendAllText(Launcher.LongPath(log), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + "\r\n", new UTF8Encoding(false)); } catch { }
+        };
+        using (var form = new Form())
+        {
+            form.Text = Launcher.Title + " 업데이트";
+            form.Font = new Font("Malgun Gothic", 10f);
+            form.FormBorderStyle = FormBorderStyle.FixedDialog;
+            form.ControlBox = false;
+            form.StartPosition = FormStartPosition.CenterScreen;
+            form.ClientSize = new Size(420, 110);
+            var label = new Label { Text = "업데이트를 적용하고 있습니다. 잠시만 기다려 주세요.", AutoSize = false };
+            label.SetBounds(20, 18, 380, 30);
+            var bar = new ProgressBar { Style = ProgressBarStyle.Marquee };
+            bar.SetBounds(20, 60, 380, 20);
+            form.Controls.Add(label);
+            form.Controls.Add(bar);
+            int exitCode = 0;
+            form.Shown += delegate
+            {
+                Task.Factory.StartNew(() =>
+                {
+                    Directory.CreateDirectory(Launcher.LongPath(running));
+                    note("update start: " + zip);
+                    try { Process.GetProcessById(pid).WaitForExit(60000); } catch (ArgumentException) { }
+                    Launcher.DeleteTree(backup);
+                    Launcher.DeleteTree(stage);
+                    ExtractAll(zip, stage);
+                    if (!File.Exists(Launcher.LongPath(Path.Combine(stage, "UMO_Kor.exe"))) || !Directory.Exists(Launcher.LongPath(Path.Combine(stage, "UMO_Kor_Data"))))
+                        throw new InvalidDataException("업데이트 파일에 UMO_Kor.exe와 UMO_Kor_Data가 없습니다.");
+                    Directory.CreateDirectory(Launcher.LongPath(backup));
+                    foreach (string item in Directory.GetFileSystemEntries(Launcher.LongPath(stage)))
+                    {
+                        string name = Path.GetFileName(item);
+                        if (Protected.Contains(name, StringComparer.OrdinalIgnoreCase) || name.StartsWith(".umo-", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        string target = Launcher.LongPath(Path.Combine(game, name));
+                        if (File.Exists(target) || Directory.Exists(target))
+                        {
+                            Retry(() => MoveAny(target, Launcher.LongPath(Path.Combine(backup, name))));
+                            moved.Add(name);
+                        }
+                        else
+                            added.Add(name);
+                        Retry(() => MoveAny(item, target));
+                        note("replaced " + name);
+                    }
+                    string newData = Launcher.LongPath(Path.Combine(stage, "Data"));
+                    if (Directory.Exists(newData))
+                    {
+                        string gameData = Launcher.LongPath(Path.Combine(game, "Data"));
+                        string dataBackup = Launcher.LongPath(Path.Combine(backup, "Data"));
+                        Directory.CreateDirectory(gameData);
+                        Directory.CreateDirectory(dataBackup);
+                        foreach (string file in Directory.GetFiles(newData))
+                        {
+                            string name = Path.GetFileName(file);
+                            string target = Path.Combine(gameData, name);
+                            if (File.Exists(target))
+                            {
+                                File.Copy(target, Path.Combine(dataBackup, name), true);
+                                dataBackedUp.Add(name);
+                            }
+                            File.Copy(file, target, true);
+                            note("updated Data\\" + name);
+                        }
+                    }
+                    note("done");
+                }, TaskCreationOptions.LongRunning).ContinueWith(t =>
+                {
+                    if (t.IsFaulted)
+                    {
+                        string error = t.Exception.GetBaseException().Message;
+                        note("failed: " + t.Exception.GetBaseException());
+                        try
+                        {
+                            foreach (string name in added)
+                                DeleteAny(Launcher.LongPath(Path.Combine(game, name)));
+                            foreach (string name in moved)
+                            {
+                                string target = Launcher.LongPath(Path.Combine(game, name));
+                                DeleteAny(target);
+                                MoveAny(Launcher.LongPath(Path.Combine(backup, name)), target);
+                            }
+                            foreach (string name in dataBackedUp)
+                                File.Copy(Launcher.LongPath(Path.Combine(backup, "Data", name)), Launcher.LongPath(Path.Combine(game, "Data", name)), true);
+                            note("rolled back");
+                        }
+                        catch (Exception e) { note("rollback failed: " + e); }
+                        exitCode = 1;
+                        form.BeginInvoke(new Action(() => MessageBox.Show(form, "업데이트를 적용하지 못해 이전 버전으로 되돌렸습니다.\r\n\r\n" + error + "\r\n\r\n기록: " + log, Launcher.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning)));
+                    }
+                    else
+                    {
+                        try { Launcher.DeleteTree(backup); } catch (Exception e) { note("backup cleanup: " + e.Message); }
+                        try { Launcher.DeleteTree(stage); } catch (Exception e) { note("stage cleanup: " + e.Message); }
+                        try { File.Delete(Launcher.LongPath(zip)); } catch { }
+                    }
+                    try { Launcher.DeleteTree(running); } catch { }
+                    // The new (or restored) launcher cleans up this copy when it starts.
+                    try { Process.Start(new ProcessStartInfo(Path.Combine(game, "UMO_Kor_Launcher.exe")) { WorkingDirectory = game, UseShellExecute = false }); }
+                    catch (Exception e) { note("restart failed: " + e.Message); }
+                    form.BeginInvoke(new Action(form.Close));
+                });
+            };
+            Application.Run(form);
+            return exitCode;
+        }
+    }
+
+    private static void ExtractAll(string zipPath, string destination)
+    {
+        string target = Path.GetFullPath(destination).TrimEnd('\\') + "\\";
+        using (ZipArchive zip = ZipFile.OpenRead(Launcher.LongPath(zipPath)))
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                string file = Path.GetFullPath(Path.Combine(target, entry.FullName.Replace('/', '\\')));
+                if (!file.StartsWith(target, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("ZIP 경로가 대상 폴더를 벗어납니다: " + entry.FullName);
+                if (string.IsNullOrEmpty(entry.Name))
+                {
+                    Directory.CreateDirectory(Launcher.LongPath(file));
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(Launcher.LongPath(file)));
+                using (Stream input = entry.Open())
+                using (var output = new FileStream(Launcher.LongPath(file), FileMode.Create, FileAccess.Write, FileShare.None))
+                    input.CopyTo(output);
+            }
+    }
+
+    private static void MoveAny(string source, string target)
+    {
+        if (Directory.Exists(source))
+            Directory.Move(source, target);
+        else
+            File.Move(source, target);
+    }
+
+    private static void DeleteAny(string path)
+    {
+        if (Directory.Exists(path))
+            Directory.Delete(path, true);
+        else if (File.Exists(path))
+            File.Delete(path);
+    }
+
+    // Antivirus scanners or a closing game can hold files for a moment.
+    private static void Retry(Action action)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { action(); return; }
+            catch (IOException) { if (i >= 29) throw; Thread.Sleep(1000); }
+            catch (UnauthorizedAccessException) { if (i >= 29) throw; Thread.Sleep(1000); }
+        }
     }
 }

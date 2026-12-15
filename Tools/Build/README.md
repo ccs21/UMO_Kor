@@ -21,7 +21,7 @@
   2. `.\Tools\Build\Package-WindowsGame.ps1`: `Unity/Build/Release/UMO_Kor_Windows_Game-<버전>.zip`을 만듭니다. 프로그램 파일(게임, 런처, `Setup`, `UMO_PC_Settings.exe`, `읽어주세요.txt`)과 `Data/Request*.json` 4개만 들어가며, 게임 데이터·`UserData`·`Archive`·`UMO_PC_Settings.ini`·`ImageTranslation`은 넣지 않습니다. Git에 커밋하지 않습니다.
   3. 압축을 푼 새 폴더에서 런처를 실행해 `Archive` 안내 화면이 뜨는지 확인합니다.
 - 런처의 `ConverterFormat`과 `prepare_texture_cache.py`의 `CACHE_FORMAT`은 같아야 합니다(`Build-GameLauncher.ps1`이 검사). 이 값을 바꾸면 모든 사용자가 다음 실행 때 텍스처를 다시 변환합니다.
-- 업데이트 교체 스크립트는 `Tools/Windows/apply-update.ps1`이 원본이고, 런처 없는 빌드용으로 `UMOAutoUpdater.cs`에 주석 줄을 뺀 같은 내용이 들어 있습니다. 한쪽을 고치면 다른 쪽도 맞춥니다.
+- 런처는 업데이트할 때 자기 복사본(`.umo-update\\UMO_Kor_Updater.exe`)으로 파일을 바꿉니다(PowerShell 없음). `Tools/Windows/apply-update.ps1`은 런처가 없는 빌드(빌드 도우미로 만든 게임)의 게임 안 업데이트용이며, `UMOAutoUpdater.cs`에 주석 줄을 뺀 같은 내용이 들어 있습니다. 둘 다 `Archive`, `Data`(요청 목록 4개 제외), `UserData`, 키 설정을 건드리지 않아야 합니다.
 - `UMOKoreanVersion.GameVersion`(원본 게임 버전 `1.1.17`)은 DLC 호환성 검사와 서버 전송 버전 문자열에 쓰이므로 원본 게임 버전이 바뀔 때만 바꿉니다.
 - 서명 alias: `umo-kor-release`
 

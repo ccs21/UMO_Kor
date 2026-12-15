@@ -36,7 +36,8 @@ public static class UMOLauncherRedirect
             if (!File.Exists(launcher))
                 return;
             Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = root, UseShellExecute = true });
-            Application.Quit();
+            // Nothing is loaded or saved yet, so end at once instead of a slow Application.Quit.
+            Process.GetCurrentProcess().Kill();
         }
         catch (Exception e)
         {

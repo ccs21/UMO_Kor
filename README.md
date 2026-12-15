@@ -107,13 +107,13 @@ PC판은 1.0.4부터 빌드 도우미 없이 업데이트됩니다. 런처(`UMO_
 
 ## PC판 설치 방법 (1.0.4부터)
 
-1. [최신 릴리스](https://github.com/ccs21/UMO_Kor/releases/latest)에서 `UMO_Kor_Windows_Game-<버전>.zip`을 받아 원하는 폴더에 압축을 풉니다. 한글 폴더 이름도 됩니다. Program Files 안은 피하고 `D:\Games\UMO_Kor`처럼 짧은 경로를 권장합니다.
+1. [최신 릴리스](https://github.com/ccs21/UMO_Kor/releases/latest)에서 `UMO_Kor_Windows_Game-<버전>.zip`을 받아 원하는 폴더에 압축을 풉니다. 한글 폴더 이름도 됩니다. Program Files 안은 피하고 `D:\Games\UMO_Kor`처럼 짧은 경로를 권장합니다. Windows와 게임 엔진이 260자가 넘는 파일 경로를 읽지 못하므로 게임 폴더 경로는 160자 이하여야 하며, 넘으면 런처가 옮기라고 안내합니다.
 2. `UtaMacrossDataArchive.zip`과 `UtaMacrossDataArchivePCPatch.zip`을 받아 게임 폴더 안 `Archive` 폴더에 넣습니다.
 3. `UMO_Kor_Launcher.exe`를 실행합니다. 처음 한 번은 게임 데이터 배치와 PC용 텍스처 변환을 자동으로 하며 진행 막대가 표시됩니다. 끝나면 `Archive`의 ZIP 두 개는 지워도 됩니다.
 
 그다음부터는 런처가 필수 파일이 있는지만 빠르게 확인하고, 새 버전이 있으면 업데이트를 묻고, 게임을 실행합니다. 업데이트는 게임 파일만 바꾸며 세이브(`UserData`), 게임 데이터(`Data`), 키 설정은 그대로 둡니다. 빌드 도우미나 Unity는 필요 없습니다.
 
-PC용 텍스처는 그래픽카드가 바로 읽는 압축 형식(불투명 DXT1, 투명 BC7)으로 바꿔 두므로 변환 결과는 원본 데이터와 비슷한 크기입니다. 1.0.3까지의 변환 결과(압축을 푼 RGBA32, 약 37GB)는 처음 실행할 때 새 형식으로 다시 변환되어 크게 줄어듭니다.
+PC용 텍스처는 그래픽카드가 바로 읽는 압축 형식(불투명 DXT1, 투명 BC7)으로 바꿔 두므로 변환 결과는 약 8GB로 원본 데이터(약 13GB)보다 작습니다. 1.0.3까지의 변환 결과(압축을 푼 RGBA32, 약 37GB)는 처음 실행할 때 새 형식으로 다시 변환되어 크게 줄어듭니다.
 
 ## PC용 빌드 방법 — Windows x64 개발판
 
