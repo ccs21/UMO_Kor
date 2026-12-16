@@ -19,7 +19,7 @@ public static class UMOKoreanAndroidBuild
     public const string ReleasePackage = "com.ccs21.umokor";
     public const string ReleaseVersion = UMOKoreanVersion.Current;
     // major*1000000 + minor*10000 + patch*100 (+ hotfix build). Must always increase.
-    public const int ReleaseVersionCode = 1000400;
+    public const int ReleaseVersionCode = 1000500;
     private const string KoreanProductName = "\uC6B0\uD0C0\uB9C8\uD06C\uB85C\uC2A4";
     // Gamepad edition: a separate app (own package, data and saves) that uses the
     // Windows lane mapping, long-note release rules and judgement assistance.
