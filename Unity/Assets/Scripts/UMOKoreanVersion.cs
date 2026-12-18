@@ -3,7 +3,7 @@
 // this value with the latest GitHub release, so bump it for every release.
 public static class UMOKoreanVersion
 {
-    public const string Current = "1.0.6";
+    public const string Current = "1.0.7";
 
     // Original UMO game version this patch is based on. DLC compatibility checks
     // use this instead of Application.version, which now carries Current.
